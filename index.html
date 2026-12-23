@@ -1,0 +1,1316 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Piano Player</title>
+<meta name="claude:search" content="A virtual piano sheet player with a saved song library. Paste or import letter-note sheets, play them with sound, and raise or lower the tempo in BPM with the arrow keys mid-song. The current note is marked and a 61-key piano lights up. Installed as a desktop app it presses the keys in another window, such as a virtual piano game. Dark lacquer with ivory paper and felt red.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600&family=Libre+Caslon+Text&display=swap" rel="stylesheet">
+<script type="application/json" id="claude-artifacts-manifest">{"permissions": ["full-access", "overlay"]}</script>
+<style>
+:root{color-scheme:dark;--bg:#17181b;--side:#1f2024;--up:#2b2d32;--line:#3a3c43;--ink:#f1ece0;--mut:#a9a59b;--felt:#c23a4b;--paper:#f1ece0;--pen:#22201d}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 "Instrument Sans",system-ui,sans-serif;overflow-x:clip}
+button,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer;border:1px solid transparent;border-radius:7px;background:var(--up);padding:0 14px;min-height:40px;font-weight:500}
+button:hover{border-color:#77736a}button:disabled{opacity:.4;cursor:default;border-color:transparent}
+:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+.go{background:var(--felt);font-weight:600;color:#fff}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+<style>
+.app{display:grid;grid-template-columns:236px minmax(0,1fr);height:100vh;min-height:600px}
+aside{background:var(--side);padding:18px 12px 12px;display:flex;flex-direction:column;gap:8px;overflow:hidden}
+aside h2{font-size:17px;margin:0 10px 4px}
+#list{flex:1;overflow-y:auto;display:flex;flex-direction:column;gap:2px}
+#list button{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:8px;align-items:center;text-align:left;background:none;padding:7px 10px 7px 12px;flex:none;border:0;border-radius:8px;min-height:50px;position:relative}
+#list button:hover{background:#26282c}#list button.on{background:var(--line)}
+#list button.on::before{content:"";position:absolute;left:0;top:10px;bottom:10px;width:3px;border-radius:2px;background:var(--felt)}
+#list .t{font-size:15px;font-weight:500;line-height:1.25;overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow-wrap:anywhere}
+#list .m{grid-column:1;font-size:12.5px;color:var(--mut);line-height:1.3;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}
+#list .live{grid-column:2;grid-row:1/3;display:flex;gap:2px;align-items:flex-end;height:14px}
+#list .live i{width:3px;background:var(--felt);border-radius:1px;animation:eq .9s ease-in-out infinite}
+#list .live i:nth-child(2){animation-delay:-.3s}#list .live i:nth-child(3){animation-delay:-.6s}
+@keyframes eq{0%,100%{height:4px}50%{height:14px}}
+.lhead{display:flex;align-items:baseline;gap:8px;margin:0 10px 2px}.lhead h2{margin:0!important}
+#count{font-size:13px;color:var(--mut);font-variant-numeric:tabular-nums}
+#find{height:36px;border:1px solid transparent;border-radius:8px;background:var(--up);padding:0 12px;outline:none;font-size:14px;margin:2px 0 4px}
+#find:focus{border-color:var(--felt)}#find::placeholder{color:#8a867c}
+#tabs{display:flex;flex-wrap:wrap;gap:6px;margin:2px 0 4px}
+#tabs button,#tabs input{min-height:30px;height:30px;padding:0 11px;border-radius:15px;font-size:13.5px;font-weight:500;background:var(--up);color:var(--ink);border:1px solid transparent}
+#tabs button[aria-selected=true]{background:var(--ink);color:var(--bg)}
+#tabs button .n{opacity:.65;margin-left:5px;font-variant-numeric:tabular-nums}
+#tabs .add{padding:0 10px;color:var(--mut)}
+#tabs input{width:110px;outline:none;border-color:var(--felt)}
+#tabTools{display:flex;gap:6px}#tabTools button{min-height:28px;font-size:13px;padding:0 10px;background:none;color:var(--mut);border:1px solid var(--line)}
+#list button .acts2{grid-column:2;grid-row:1/3;display:flex;gap:2px;align-items:center}
+#list .star,#list .more{min-height:28px;width:28px;padding:0;background:none;border:0;border-radius:6px;font-size:15px;color:var(--mut);display:grid;place-items:center;opacity:0}
+#list button:hover .star,#list button:hover .more,#list button:focus-within .star,#list button:focus-within .more,#list .star.on{opacity:1}
+#list .star.on{color:#e8b64c}#list .star:hover,#list .more:hover{background:#3a3c43;color:var(--ink)}
+#menu{position:fixed;z-index:20;min-width:200px;background:#26282c;border:1px solid var(--line);border-radius:10px;padding:6px;box-shadow:0 10px 30px rgba(0,0,0,.45);display:flex;flex-direction:column;gap:2px}
+#menu button{background:none;text-align:left;min-height:34px;font-size:14px;display:flex;gap:8px;align-items:center;border:0}
+#menu button:hover{background:var(--line)}#menu .ck{width:16px;color:var(--felt);font-weight:700}
+#menu hr{border:0;border-top:1px solid var(--line);margin:4px 2px}#menu p{margin:2px 8px 4px;font-size:12px;color:var(--mut)}
+.none{color:var(--mut);font-size:14px;padding:4px 10px}
+main{display:flex;flex-direction:column;gap:14px;padding:16px 24px 18px;overflow-y:auto}
+.bar{display:flex;align-items:center;gap:12px;background:var(--up);border-radius:8px;padding:10px 12px 10px 16px;font-size:15px}
+.bar p{margin:0;flex:1}.bar{flex-wrap:wrap}.bar p b{color:#f4c9cf;font-weight:600}.bar.bad{background:#5a2028}.bar.bad button{background:#7a313c}
+.head{display:flex;flex-wrap:wrap;gap:8px 10px;align-items:center}
+#del:disabled{display:none}
+#name{flex:1 1 200px;font:400 28px/1.2 "Libre Caslon Text",Georgia,serif;background:none;border:0;border-bottom:1px solid transparent;padding:4px 2px;outline:none}
+#name:hover,#name:focus{border-color:var(--line)}
+@media(max-width:700px){.app{display:block;height:auto}aside{padding:12px 16px}#list{max-height:150px}main{padding:14px 16px}aside .acts{display:grid;grid-template-columns:1fr 1fr;gap:8px}}
+</style>
+<div class="app">
+<aside>
+  <div class="lhead"><h2>My songs</h2><span id="count"></span></div>
+  <div id="tabs" role="tablist" aria-label="Song tabs"></div>
+  <div id="tabTools" hidden><button id="tabRename">Rename tab</button><button id="tabDel">Delete tab</button></div>
+  <input id="find" type="search" placeholder="Search songs" aria-label="Search songs" autocomplete="off" hidden>
+  <div id="menu" role="menu" hidden></div>
+  <nav id="list" aria-label="My songs"><p class="none">Loading your songs…</p></nav>
+  <div class="acts" style="display:grid;gap:8px"><button id="newBtn">+ New song</button><button id="impBtn" title="A text file of sheets, or a MIDI file (.mid) to turn into a sheet">Import a sheet or MIDI</button></div>
+  <input type="file" id="file" accept=".txt,.mid,.midi,text/plain,audio/midi,audio/x-midi" hidden>
+</aside>
+<main>
+  <div class="bar" id="desk" hidden><p id="deskText"></p><button id="deskBtn"></button></div>
+  <div class="bar" id="ask" hidden><p id="askText"></p><span id="askMore" style="display:contents"></span><button class="go" id="askYes">Add to my songs</button><button id="askNo">Cancel</button></div>
+  <div class="head"><input id="name" placeholder="Name this song" aria-label="Song name" maxlength="80" autocomplete="off"><button class="go" id="save">Save</button><button id="tempoHere" title="Adds a tempo change at the marked note, using the tempo shown now" hidden>Tempo here</button><button id="lock" aria-pressed="false" title="Type in the sheet. Click Done to go back to the play view, where clicking a note starts from there">Edit sheet</button><button id="clear">Clear sheet</button><button id="del">Delete song</button></div>
+
+<style>
+.set{display:flex;flex-wrap:wrap;gap:12px 18px;align-items:end}
+.set>div>label,.set .lab{display:block;white-space:nowrap;color:var(--mut);font-size:14px;margin-bottom:6px}
+.spd{display:flex;align-items:center;gap:8px}
+.num{height:40px;border:1px solid transparent;border-radius:7px;background:var(--up);text-align:center;outline:none;width:64px}
+#trans{width:56px;font-weight:600}#trans.on{background:var(--felt);color:#fff}
+select.num{padding:0 8px;cursor:pointer}.num:focus{border-color:var(--felt)}
+#delay{width:76px;font-size:21px;font-weight:600;font-variant-numeric:tabular-nums}
+.grow{flex:1 1 130px}#human{width:100%;height:40px;margin:0;accent-color:var(--felt)}
+.u{color:var(--mut);font-size:14px}
+.paper{position:relative;flex:1 1 200px;min-height:170px;background:var(--paper);color:var(--pen);border-radius:7px;overflow:hidden}
+.paper textarea,#roll,#hl{position:absolute;inset:0;width:100%;height:100%;padding:16px 18px;overflow-y:auto;font:17px/1.75 ui-monospace,"Cascadia Mono",Consolas,monospace;color:var(--pen);scrollbar-color:#8a867c transparent}
+.paper textarea{background:none;border:0;outline:none;resize:none;caret-color:var(--pen);color:transparent;z-index:1;scrollbar-gutter:stable}
+#hl{white-space:pre-wrap;overflow-wrap:break-word;overflow:hidden;scrollbar-gutter:stable;pointer-events:none}#hl mark{background:#f4c9cf;color:var(--felt);border-radius:3px}
+.paper textarea::selection{background:rgba(194,58,75,.3)}
+.paper textarea:focus{box-shadow:inset 0 0 0 2px var(--felt);border-radius:7px}
+.paper textarea::placeholder{color:#6e695e}
+#roll{white-space:pre-wrap;background:var(--paper)}
+#roll i{font-style:normal;padding:2px 3px;margin:0 -1px;border-radius:4px}
+#roll{cursor:default;user-select:none}#name[readonly]{cursor:default}#roll b.mk{font-weight:600;color:var(--felt);cursor:pointer;padding:0 2px;border-radius:4px}#roll b.mk:hover{background:#f4c9cf;text-decoration:line-through}#roll i{cursor:pointer}#roll i:hover{background:#ddd5c4}#roll i.now:hover{background:var(--felt)}
+#roll i.start{background:#f4c9cf;box-shadow:0 0 0 2px var(--felt)}
+#lock[aria-pressed=true]{background:var(--ink);color:var(--bg)}#roll .tip{color:#6e695e;font:15px/1.5 "Instrument Sans",sans-serif}
+#roll i.was{color:#6e695e}#roll i.now{background:var(--felt);color:#fff}
+</style>
+  <div class="set">
+    <div><label for="delay">Tempo</label><div class="spd"><button id="slow">Slower ↓</button><input id="delay" class="num" inputmode="numeric" maxlength="4" value="120"><span class="u">BPM</span><button id="fast">Faster ↑</button></div></div>
+    <div><label for="trans" id="trLab">Transpose <span class="u" id="trWhere"></span></label><div class="spd"><button id="trDown" aria-label="Transpose down">−</button><input id="trans" class="num" inputmode="numeric" maxlength="3" value="0" aria-label="Transpose"><button id="trUp" aria-label="Transpose up">+</button></div></div>
+    <div><label for="npb">Notes per beat</label><select id="npb" class="num"><option>1</option><option>2</option><option>3</option><option selected>4</option></select></div>
+    <div class="grow"><label for="human" id="humanLab">Human timing</label><input type="range" id="human" min="0" max="40" value="10"></div>
+  </div>
+  <div class="paper"><div id="hl" aria-hidden="true"></div><textarea id="sheet" aria-label="Sheet" spellcheck="false" placeholder="Paste your sheet here, like  t o [sf] D [80et]"></textarea><div id="roll" hidden></div></div>
+
+<style>
+#keys{position:relative;display:flex;height:84px;flex:none;touch-action:manipulation;user-select:none}
+#keys b{flex:1;background:var(--ivory,#f1ece0);border-radius:0 0 4px 4px;margin-right:1px;display:flex;align-items:flex-end;justify-content:center;font:500 11px/1 "Instrument Sans",sans-serif;color:#6e695e;padding-bottom:7px;cursor:pointer}
+#keys u{position:absolute;top:0;height:58%;width:1.75%;background:#0e0f11;border-radius:0 0 3px 3px;cursor:pointer}
+#keys b.on{background:var(--felt);color:#fff}#keys u.on{background:#e0596a}
+@media(max-width:560px){#keys b{font-size:0}}
+.foot{display:flex;flex-direction:column;gap:10px;flex:none}
+.stat{display:flex;gap:12px;align-items:center;min-height:32px;font-size:15px}.stat p{margin:0;flex:1}
+.stat button{min-height:32px;font-size:14px}
+.prog{display:flex;align-items:center;gap:12px;font-size:14px;color:var(--mut);font-variant-numeric:tabular-nums}
+.track{position:relative;flex:1;height:22px;cursor:pointer;touch-action:none}
+.track::before{content:"";position:absolute;left:0;right:0;top:9px;height:4px;border-radius:2px;background:var(--up)}
+#prog{position:absolute;left:0;top:9px;height:4px;width:0;border-radius:2px;background:var(--felt)}
+#knob{position:absolute;top:4px;width:14px;height:14px;margin-left:-7px;border-radius:50%;background:var(--ink);left:0;opacity:0;transition:opacity .15s}
+.track:hover #knob,.track:focus-visible #knob,.playing #knob{opacity:1}
+.keysHelp{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:13px;color:var(--mut)}.keysHelp kbd{margin:0 3px 0 0;font-weight:600;color:var(--ink);opacity:1}
+.ctl{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.ctl button{min-height:44px}
+kbd{font:inherit;font-weight:400;opacity:.8;margin-left:6px}
+.ctl label{margin-left:auto;display:flex;gap:8px;align-items:center;min-height:44px;cursor:pointer}
+.ctl input{width:18px;height:18px;accent-color:var(--felt)}
+</style>
+  <div id="keys" aria-label="Piano keys"></div>
+  <div class="foot">
+    <div class="stat"><p id="status" role="status"></p><button id="keep" hidden></button></div>
+    <div class="prog" id="progBox"><span id="tNow">0:00</span><div class="track" id="track" role="slider" tabindex="0" aria-label="Song position" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" title="Click to jump to that part of the song"><div id="prog"></div><div id="knob"></div></div><span id="tAll">0:00</span></div>
+    <div class="ctl"><button class="go" id="play">Play<kbd>F4</kbd></button><button id="pause" disabled>Pause<kbd>F8</kbd></button><button id="stop" disabled>Stop<kbd>F6</kbd></button><button id="miniBtn" hidden title="A small window that stays on top of Roblox">Mini player</button>
+      <label title="The app moves the notes itself, so the Roblox piano stays at Transposition 0"><input type="checkbox" id="auto" checked> App transposes</label><label style="margin-left:12px" title="Holds keys for different lengths and rolls chords slightly, like real fingers"><input type="checkbox" id="natural" checked> Natural key presses</label><label style="margin-left:12px" title="Stops the song when Roblox isn't showing a piano"><input type="checkbox" id="guard" checked> Only at a Roblox piano</label><label style="margin-left:12px"><input type="checkbox" id="rest"> Spaces are pauses</label></div>
+    <div class="keysHelp" id="keysHelp" aria-label="Keyboard shortcuts"><span><kbd>F4</kbd>Play</span><span><kbd>F8</kbd>Pause</span><span><kbd>F6</kbd>Stop</span><span><kbd>↑ ↓</kbd>Tempo (hold to go faster)</span><span><kbd>← →</kbd>Previous / next song</span><span><kbd>Ctrl+S</kbd>Save</span><span id="keysWhere" hidden>These keys also work while you're in Roblox.</span></div>
+  </div>
+</main></div>
+<style>
+#mini{display:none}
+body.mini .app{display:none}
+body.mini #mini{display:flex;flex-direction:column;gap:8px;height:100vh;padding:10px 12px;background:var(--bg)}
+#mini .row{display:flex;gap:6px;align-items:center}
+#mini button{min-height:34px;padding:0 10px;font-size:14px}
+#mName{flex:1;font:600 15px/1.2 "Instrument Sans",sans-serif;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:0 4px}
+#mTempo{min-width:64px;text-align:center;font-weight:600;font-variant-numeric:tabular-nums}
+#mStat{font-size:13px;color:var(--mut);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1}
+#mini .track{height:18px}#mini .track::before,#mProg{top:7px}#mKnob{top:2px}
+#mProg{position:absolute;left:0;height:4px;width:0;border-radius:2px;background:var(--felt)}
+#mKnob{position:absolute;width:14px;height:14px;margin-left:-7px;border-radius:50%;background:var(--ink);left:0}
+#mTime{font-size:13px;color:var(--mut);font-variant-numeric:tabular-nums;white-space:nowrap}
+#mPin[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+</style>
+<div id="mini" aria-label="Mini player">
+  <div class="row"><button id="mPrev" aria-label="Previous song" title="Previous song (←)">◀</button><div id="mName"></div><button id="mNext" aria-label="Next song" title="Next song (→)">▶</button></div>
+  <div class="row"><button class="go" id="mPlay">Play</button><button id="mPause">Pause</button><button id="mStop">Stop</button>
+    <button id="mSlow" aria-label="Slower" title="Slower (↓)">−</button><span id="mTempo"></span><button id="mFast" aria-label="Faster" title="Faster (↑)">+</button></div>
+  <div class="row"><div class="track" id="mTrack" title="Click to jump"><div id="mProg"></div><div id="mKnob"></div></div><span id="mTime">0:00 / 0:00</span></div>
+  <div class="row"><span id="mStat"></span><button id="mPin" aria-pressed="false" title="Keep this window on top of Roblox">Stay on top</button><button id="mFull" title="Back to the full app">Full app</button></div>
+</div>
+<script type="text/plain" id="helperSource">
+// Presses the piano keys for the Piano Player app and listens for F4, F6, F8 and the arrows.
+// It reads commands from the app and closes when the app closes.
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Drawing;
+using System.Drawing.Imaging;
+using System.IO;
+using System.Runtime.InteropServices;
+using System.Text;
+using System.Threading;
+
+static class PianoHelper
+{
+    [StructLayout(LayoutKind.Sequential)] struct INPUT { public uint type; public U u; }
+    [StructLayout(LayoutKind.Explicit)] struct U { [FieldOffset(0)] public MOUSE mi; [FieldOffset(0)] public KEY ki; }
+    [StructLayout(LayoutKind.Sequential)] struct MOUSE { public int dx, dy; public uint data, flags, time; public IntPtr extra; }
+    [StructLayout(LayoutKind.Sequential)] struct KEY { public ushort vk, scan; public uint flags, time; public IntPtr extra; }
+    [StructLayout(LayoutKind.Sequential)] struct MSG { public IntPtr h; public uint msg; public IntPtr w, l; public uint time; public int x, y; }
+    [DllImport("user32.dll")] static extern uint SendInput(uint n, INPUT[] i, int size);
+    [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
+    [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
+    [DllImport("user32.dll")] static extern IntPtr GetKeyboardLayout(uint thread);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern short VkKeyScanEx(char c, IntPtr layout);
+    [DllImport("user32.dll")] static extern uint MapVirtualKeyEx(uint code, uint type, IntPtr layout);
+    [DllImport("user32.dll")] static extern bool RegisterHotKey(IntPtr h, int id, uint mods, uint vk);
+    [DllImport("user32.dll")] static extern bool UnregisterHotKey(IntPtr h, int id);
+    [DllImport("user32.dll")] static extern int GetMessage(out MSG m, IntPtr h, uint a, uint b);
+    [DllImport("user32.dll")] static extern bool PeekMessage(out MSG m, IntPtr h, uint a, uint b, uint r);
+    [DllImport("user32.dll")] static extern bool PostThreadMessage(uint t, uint msg, IntPtr w, IntPtr l);
+    [DllImport("kernel32.dll")] static extern uint GetCurrentThreadId();
+    [DllImport("winmm.dll")] static extern uint timeBeginPeriod(uint ms);
+
+    static volatile int delayUs = 95000, human = 10, run = 0;   // delayUs: microseconds between notes
+    static volatile bool playing, paused, guard = true, natural = true;
+    static volatile int misses = 0;
+    static IntPtr watching = IntPtr.Zero;
+    static bool idleSides = false;
+    [StructLayout(LayoutKind.Sequential)] struct RECT { public int l, t, r, b; }
+    [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr h, out RECT r);
+    [DllImport("user32.dll")] static extern bool IsIconic(IntPtr h);
+    static uint ownPid, mainThread;
+    static StreamWriter output;
+
+    static void Say(string s) { lock (output) { try { output.Write(s + "\n"); output.Flush(); } catch (IOException) { Process.GetCurrentProcess().Kill(); } } }
+    static int Clamp(int v, int lo, int hi) { return v < lo ? lo : v > hi ? hi : v; }
+    static uint PidOf(IntPtr h) { uint p; GetWindowThreadProcessId(h, out p); return p; }
+    static void Arrows(bool on) { PostThreadMessage(mainThread, 0x8001, (IntPtr)(on ? 1 : 0), IntPtr.Zero); }
+
+    static void Main()
+    {
+        output = new StreamWriter(Console.OpenStandardOutput(), new UTF8Encoding(false));
+        timeBeginPeriod(1);
+        mainThread = GetCurrentThreadId();
+        MSG m;
+        PeekMessage(out m, IntPtr.Zero, 0, 0, 0);
+        Keys();
+        var reader = new Thread(Read);
+        reader.IsBackground = true;
+        reader.Start();
+        var watcher = new Thread(Watch);
+        watcher.IsBackground = true;
+        watcher.Start();
+        bool arrows = false, atPiano = false, sides = false;
+        while (GetMessage(out m, IntPtr.Zero, 0, 0) > 0)
+        {
+            if (m.msg == 0x8001)
+            {
+                bool on = m.w != IntPtr.Zero;
+                if (on == arrows) continue;
+                arrows = on;
+                for (int s = 0; s < 2; s++)
+                {
+                    if (on) { RegisterHotKey(IntPtr.Zero, 10 + s, (uint)s * 4, 0x26); RegisterHotKey(IntPtr.Zero, 20 + s, (uint)s * 4, 0x28); }
+                    else { UnregisterHotKey(IntPtr.Zero, 10 + s); UnregisterHotKey(IntPtr.Zero, 20 + s); }
+                }
+                SideKeys(arrows || atPiano, ref sides);
+            }
+            else if (m.msg == 0x8003) { atPiano = m.w != IntPtr.Zero; SideKeys(arrows || atPiano, ref sides); }
+            else if (m.msg == 0x8002) Keys();
+            else if (m.msg == 0x0312)
+            {
+                int id = m.w.ToInt32();
+                if (id == 1) Say("hot play");
+                else if (id == 2) Stop();
+                else if (id == 3) Pause();
+                else Say(id < 20 ? "hot up" : id < 30 ? "hot down" : id < 40 ? "hot prev" : "hot next");
+            }
+        }
+    }
+
+    // Left and Right switch songs: while a song plays, and whenever Roblox shows a piano.
+    static void SideKeys(bool on, ref bool now)
+    {
+        if (on == now) return;
+        now = on;
+        for (int s = 0; s < 2; s++)
+        {
+            if (on) { RegisterHotKey(IntPtr.Zero, 30 + s, (uint)s * 4, 0x25); RegisterHotKey(IntPtr.Zero, 40 + s, (uint)s * 4, 0x27); }
+            else { UnregisterHotKey(IntPtr.Zero, 30 + s); UnregisterHotKey(IntPtr.Zero, 40 + s); }
+        }
+    }
+
+    static void Keys()
+    {
+        uint[] vk = { 0x73, 0x75, 0x77 };
+        string[] names = { "F4", "F6", "F8" };
+        var taken = new List<string>();
+        for (int i = 0; i < 3; i++)
+        {
+            UnregisterHotKey(IntPtr.Zero, i + 1);
+            if (!RegisterHotKey(IntPtr.Zero, i + 1, 0x4000, vk[i])) taken.Add(names[i]);
+        }
+        Say("keys " + string.Join(",", taken.ToArray()));
+    }
+
+    static void Read()
+    {
+        var input = new StreamReader(Console.OpenStandardInput(), new UTF8Encoding(false));
+        string line;
+        while ((line = input.ReadLine()) != null)
+        {
+            var p = line.Trim().Split(' ');
+            int v = 0;
+            if (p.Length > 1) int.TryParse(p[1], out v);
+            switch (p[0])
+            {
+                case "own": ownPid = PidOf(GetForegroundWindow()); break;
+                case "delay": delayUs = Clamp(v, 20000, 4000000); break;
+                case "human": human = Clamp(v, 0, 40); break;
+                case "guard": guard = v == 1; misses = 0; break;
+                case "natural": natural = v == 1; break;
+                case "pause": Pause(); break;
+                case "stop": Stop(); break;
+                case "keys": PostThreadMessage(mainThread, 0x8002, IntPtr.Zero, IntPtr.Zero); break;
+                case "play":
+                    var notes = new string[p.Length - 1];
+                    Array.Copy(p, 1, notes, 0, notes.Length);
+                    int id = ++run;
+                    paused = false; playing = true;
+                    var t = new Thread(delegate() { Loop(notes, id); });
+                    t.IsBackground = true; t.Priority = ThreadPriority.AboveNormal;
+                    t.Start();
+                    break;
+            }
+        }
+        Process.GetCurrentProcess().Kill();
+    }
+
+    static void Stop() { if (!playing) return; run++; playing = false; paused = false; Arrows(false); Say("state stopped"); }
+
+    static void Pause()
+    {
+        if (!playing) return;
+        paused = !paused;
+        Arrows(false);
+        Say(paused ? "state paused" : "state resumed");
+    }
+
+    static void Loop(string[] notes, int id)
+    {
+        var rnd = new Random();
+        IntPtr target = IntPtr.Zero;
+        string state = "";
+        var held = new Dictionary<ushort, Held>();      // keys still down, and when to let go
+        var song = Stopwatch.StartNew();
+        try
+        {
+            for (int i = 0; i < notes.Length && run == id; )
+            {
+                // Hold while paused, while the app itself is in front, or after switching to another window.
+                IntPtr front = GetForegroundWindow();
+                bool hold = paused || front == IntPtr.Zero || (ownPid != 0 && PidOf(front) == ownPid) || (target != IntPtr.Zero && front != target);
+                string now = paused ? "" : !hold ? "playing" : target == IntPtr.Zero ? "ready" : "away";
+                if (now != state && run == id) { state = now; if (now != "") { Arrows(now == "playing"); Say("state " + now); } }
+                if (hold) { ReleaseAll(held); Thread.Sleep(15); continue; }
+                if (target == IntPtr.Zero) { misses = 0; if (guard && Piano(front) == 0) { NoPiano(id); return; } }
+                else if (guard && misses >= 2) { NoPiano(id); return; }
+                target = front; watching = front;
+                // "@125000:sf" carries a tempo change (microseconds between notes) for this note
+                string keys = Tempo(notes[i], true);
+                double factor = 1 + (rnd.NextDouble() * 2 - 1) * human / 100.0;
+                double gap = delayUs / 1000.0 * factor;
+                var clock = Stopwatch.StartNew();
+                if (keys != "~")
+                {
+                    if (!natural) Press(keys, front);
+                    else
+                    {
+                        // Hold for most of the gap, a little different each time. Ring on into a pause,
+                        // but let go in time when the next note uses the same key.
+                        string next = i + 1 < notes.Length ? Tempo(notes[i + 1], false) : "~";
+                        double len = gap * (0.55 + rnd.NextDouble() * 0.35);
+                        if (next == "~") len = gap * (1.2 + rnd.NextDouble() * 0.5);
+                        PressNatural(keys, next, front, held, song.Elapsed.TotalMilliseconds, len, gap, rnd);
+                    }
+                }
+                i++;
+                Say("note " + i);
+                while (run == id && !paused)
+                {
+                    Release(held, song.Elapsed.TotalMilliseconds);
+                    double left = gap - clock.Elapsed.TotalMilliseconds;
+                    if (left <= 0) break;
+                    Thread.Sleep(left > 12 ? 4 : 1);
+                }
+            }
+            if (run == id)
+            {
+                // let the last notes ring a moment, then finish
+                var end = Stopwatch.StartNew();
+                while (held.Count > 0 && run == id && end.ElapsedMilliseconds < 1500) { Release(held, song.Elapsed.TotalMilliseconds); Thread.Sleep(4); }
+                playing = false; Arrows(false); Say("state done");
+            }
+        }
+        finally { ReleaseAll(held); }
+    }
+
+    static string Tempo(string token, bool apply)
+    {
+        if (token.Length < 3 || token[0] != '@') return token;
+        int c = token.IndexOf(':'), us;
+        if (c < 2) return token;
+        if (apply && int.TryParse(token.Substring(1, c - 1), out us)) delayUs = Clamp(us, 20000, 4000000);
+        return token.Substring(c + 1);
+    }
+
+    class Held { public ushort Vk, Scan; public double Until; }
+
+    static void PressNatural(string keys, string next, IntPtr window, Dictionary<ushort, Held> held, double now, double len, double gap, Random rnd)
+    {
+        uint pid;
+        IntPtr layout = GetKeyboardLayout(GetWindowThreadProcessId(window, out pid));
+        bool first = true;
+        foreach (char c in keys)
+        {
+            // a chord rolls a little, the way fingers land
+            if (!first) Thread.Sleep(2 + rnd.Next(7));
+            first = false;
+            short r = VkKeyScanEx(c, layout);
+            if (r == -1 || ((r >> 8) & 6) != 0) { Send(Make(0, c, 4), Make(0, c, 6)); continue; }
+            bool shift = ((r >> 8) & 1) != 0;
+            ushort vk = (ushort)(r & 0xFF), scan = (ushort)MapVirtualKeyEx(vk, 0, layout);
+            Held old;
+            if (held.TryGetValue(vk, out old)) { Send(Make(vk, scan, 2)); held.Remove(vk); }
+            if (shift) Send(Make(0xA0, 0x2A, 0), Make(vk, scan, 0), Make(0xA0, 0x2A, 2));
+            else Send(Make(vk, scan, 0));
+            double hold = len * (0.85 + rnd.NextDouble() * 0.3);
+            // the next note needs this key: let go just before it
+            if (NextUses(next, c, layout)) hold = Math.Min(hold, Math.Max(15, gap - 25));
+            held[vk] = new Held { Vk = vk, Scan = scan, Until = now + hold };
+        }
+    }
+
+    static bool NextUses(string next, char c, IntPtr layout)
+    {
+        if (next == "~") return false;
+        short a = VkKeyScanEx(c, layout);
+        foreach (char n in next) if (n == c || (a != -1 && (VkKeyScanEx(n, layout) & 0xFF) == (a & 0xFF))) return true;
+        return false;
+    }
+
+    static void Release(Dictionary<ushort, Held> held, double now)
+    {
+        if (held.Count == 0) return;
+        var done = new List<ushort>();
+        foreach (var k in held.Values) if (k.Until <= now) { Send(Make(k.Vk, k.Scan, 2)); done.Add(k.Vk); }
+        foreach (var v in done) held.Remove(v);
+    }
+
+    static void ReleaseAll(Dictionary<ushort, Held> held)
+    {
+        foreach (var k in held.Values) Send(Make(k.Vk, k.Scan, 2));
+        held.Clear();
+    }
+
+    static void Send(params INPUT[] seq) { SendInput((uint)seq.Length, seq, Marshal.SizeOf(typeof(INPUT))); }
+
+    static void NoPiano(int id)
+    {
+        if (run != id) return;
+        run++; playing = false; paused = false; Arrows(false);
+        Say("state nopiano");
+    }
+
+    // Looks at the game window every 0.35 s while a song plays.
+    static void Watch()
+    {
+        for (;;)
+        {
+            Thread.Sleep(350);
+            IntPtr f = GetForegroundWindow();
+            int r = -2;
+            if (playing && !paused && guard)
+            {
+                if (f == watching && f != IntPtr.Zero) { r = Piano(f); if (r == 0) misses++; else misses = 0; }
+            }
+            else misses = 0;
+            // song switching with Left and Right while sitting at a piano in Roblox
+            bool want = f != IntPtr.Zero && IsRoblox(f) && (!guard || (r == -2 ? Piano(f) : r) != 0);
+            if (want != idleSides) { idleSides = want; PostThreadMessage(mainThread, 0x8003, (IntPtr)(want ? 1 : 0), IntPtr.Zero); }
+        }
+    }
+
+    static bool IsRoblox(IntPtr h)
+    {
+        try { return Process.GetProcessById((int)PidOf(h)).ProcessName.ToLowerInvariant().IndexOf("roblox") >= 0; }
+        catch (Exception) { return false; }
+    }
+
+    // 1: a Roblox window showing piano keys. 0: not. -1: can't tell (the picture came back black).
+    static int Piano(IntPtr h)
+    {
+        try
+        {
+            string name = Process.GetProcessById((int)PidOf(h)).ProcessName.ToLowerInvariant();
+            if (name.IndexOf("roblox") < 0) return 0;
+            if (IsIconic(h)) return -1;
+            RECT rc; if (!GetWindowRect(h, out rc)) return -1;
+            int w = rc.r - rc.l, ht = rc.b - rc.t;
+            if (w < 200 || ht < 150) return -1;
+            using (var bmp = new Bitmap(w, ht, PixelFormat.Format32bppRgb))
+            {
+                using (var g = Graphics.FromImage(bmp)) g.CopyFromScreen(rc.l, rc.t, 0, 0, new Size(w, ht));
+                var data = bmp.LockBits(new Rectangle(0, 0, w, ht), ImageLockMode.ReadOnly, PixelFormat.Format32bppRgb);
+                var px = new int[data.Stride / 4 * ht];
+                Marshal.Copy(data.Scan0, px, 0, px.Length);
+                int stride = data.Stride / 4;
+                bmp.UnlockBits(data);
+                long sum = 0; int n = 0, best = 0;
+                var row = new int[w];
+                for (int y = ht / 4; y < ht; y += 3)
+                {
+                    for (int x = 0; x < w; x++)
+                    {
+                        int p = px[y * stride + x];
+                        int l = (((p >> 16) & 255) * 299 + ((p >> 8) & 255) * 587 + (p & 255) * 114) / 1000;
+                        row[x] = l; sum += l; n++;
+                    }
+                    int c = Chain(row, w);
+                    if (c > best) best = c;
+                }
+                if (sum / Math.Max(1, n) < 8) return -1;
+                return best >= 45 ? 1 : 0;
+            }
+        }
+        catch (Exception) { return -1; }
+    }
+
+    // The longest row of piano keys: light and dark keys side by side, split only by thin lines,
+    // with at least 8 dark keys among them.
+    static int Chain(int[] row, int w)
+    {
+        int best = 0, cur = 0, dark = 0, mid = 0, max = w / 15, i = 0;
+        while (i < w)
+        {
+            int k = row[i] > 190 ? 1 : row[i] < 70 ? 2 : 0, j = i;
+            while (j < w && (row[j] > 190 ? 1 : row[j] < 70 ? 2 : 0) == k) j++;
+            int len = j - i; i = j;
+            if (k == 0) { mid += len; if (mid > 3) { cur = 0; dark = 0; } continue; }
+            if (len < 3 || len > max) { cur = 0; dark = 0; mid = 0; continue; }
+            cur++; if (k == 2) dark++; mid = 0;
+            if (dark >= 8 && cur > best) best = cur;
+        }
+        return best;
+    }
+
+    static void Press(string keys, IntPtr window)
+    {
+        uint pid;
+        IntPtr layout = GetKeyboardLayout(GetWindowThreadProcessId(window, out pid));
+        var seq = new List<INPUT>();
+        foreach (char c in keys)
+        {
+            short r = VkKeyScanEx(c, layout);
+            if (r == -1 || ((r >> 8) & 6) != 0) { seq.Add(Make(0, c, 4)); seq.Add(Make(0, c, 6)); continue; }
+            bool shift = ((r >> 8) & 1) != 0;
+            ushort vk = (ushort)(r & 0xFF), scan = (ushort)MapVirtualKeyEx(vk, 0, layout);
+            if (shift) seq.Add(Make(0xA0, 0x2A, 0));
+            seq.Add(Make(vk, scan, 0));
+            seq.Add(Make(vk, scan, 2));
+            if (shift) seq.Add(Make(0xA0, 0x2A, 2));
+        }
+        SendInput((uint)seq.Count, seq.ToArray(), Marshal.SizeOf(typeof(INPUT)));
+    }
+
+    static INPUT Make(ushort vk, ushort scan, uint flags)
+    {
+        var i = new INPUT();
+        i.type = 1; i.u.ki.vk = vk; i.u.ki.scan = scan; i.u.ki.flags = flags;
+        return i;
+    }
+}
+</script>
+<script>
+{
+const $=i=>document.getElementById(i),clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
+const ls={get(k){try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
+const EXAMPLE={name:'Twinkle Twinkle (example)',delay:400,npb:1,sheet:'t t o o p p o |\ni i u u y y t |\no o i i u u y |\no o i i u u y |\n[8t] t [so] o [fp] p [so] |\n[wi] i [0u] u [9y] y [8t]'};
+
+/* ---------- songs: saved to the person's own private space, or this device ---------- */
+let songs=[],store=null,cur=null,saved=EXAMPLE.delay,nb=EXAMPLE.npb,saveT=0,dirty=false;
+function localStore(){
+  const all=ls.get('pp_songs')||{};let cb;const go=()=>{ls.set('pp_songs',all);cb(Object.values(all))};
+  return{local:true,listen(f){cb=f;f(Object.values(all))},set:async s=>{all[s.id]=s;go()},del:async id=>{delete all[id];go()},
+    onTabs(f){f(ls.get('pp_tabs')||[])},setTabs:async t=>ls.set('pp_tabs',t)};
+}
+/* People who open a shared copy from outside the owner's organization may not be allowed to save online.
+   Then their songs stay on their own computer instead. Only a refusal counts: a slow or lost connection keeps the online list. */
+async function canSave(db,id){
+  try{await Promise.race([db.doc('data/users/'+id+'/lists/state/probe').set({at:Date.now()}),new Promise(r=>setTimeout(r,8000))]);return true}
+  catch(e){return !/permission|denied|forbidden|not allowed|unauthori[sz]ed|refus|read.?only/i.test((e&&(e.code||'')+' '+(e.message||''))||'')}
+}
+function dbStore(db,id){
+  const c=db.collection('data/users/'+id+'/lists/songs');
+  return{listen(f){c.onSnapshot(s=>f(s.docs.map(d=>({...d.data(),id:d.id}))),()=>say('Could not reach your saved songs. Check your connection.'))},
+    set:s=>c.doc(s.id).set(s),del:i=>c.doc(i).delete(),
+    /* the names of the person's own tabs, in their order */
+    onTabs(f){db.doc('data/users/'+id+'/lists/state/tabs').onSnapshot(s=>f(s.exists&&Array.isArray(s.data().names)?s.data().names:[]),()=>{})},
+    setTabs:t=>db.doc('data/users/'+id+'/lists/state/tabs').set({names:t}),
+    /* the song picked last, so every open copy (the Claude panel and the installed app) plays the same one */
+    pick:song=>db.doc('data/users/'+id+'/lists/state/pick').set({song,at:Date.now(),from:WIN}).catch(()=>{}),
+    onPick(f){db.doc('data/users/'+id+'/lists/state/pick').onSnapshot(s=>{if(s.exists)f(s.data())},()=>{})}};
+}
+const WIN=Math.random().toString(36).slice(2),BORN=Date.now();
+let wantPick=null;
+function picked(id){if(store&&store.pick)store.pick(id)}
+function pickedElsewhere(p){
+  if(!p||p.from===WIN||p.at<BORN||!p.song)return;wantPick=p.song;applyPick();
+}
+function applyPick(){
+  const s=wantPick&&songs.find(x=>x.id===wantPick);if(!s)return;wantPick=null;
+  if(s.id===cur)return;
+  const d=draft();flush();stop();open(s);say('Switched to '+s.name+' from your other window. Press F4 in your game to play it.');
+  if(d)offer('Get your unsaved sheet back',()=>back(d));
+}
+const byName=(a,b)=>String(a.name).localeCompare(String(b.name),undefined,{numeric:true});
+/* Names in the list: all-lowercase or ALL-CAPS names get capital first letters, and " - " becomes a dash. The saved name stays as typed. */
+function tidy(name){
+  let t=String(name||'').replace(/\s+/g,' ').trim()||'Untitled';
+  if(t===t.toLowerCase()||t===t.toUpperCase())t=t.toLowerCase().replace(/(^|[\s(\[-])([a-z])/g,(m,a,b)=>a+b.toUpperCase());
+  return t.replace(/ - /g,' \u2013 ');
+}
+$('find').addEventListener('input',drawList);
+$('find').addEventListener('keydown',e=>{if(e.key==='Escape'){$('find').value='';drawList()}else if(e.key==='Enter'){const b=$('list').querySelector('button');if(b)b.click()}});
+/* ---------- tabs: All, Favorites, and the person's own ---------- */
+const ALL='',FAV='Favorites';let tab=ls.get('pp_tab')||ALL,myTabs=[],visible=[];
+const lists=s=>Array.isArray(s.lists)?s.lists:[];
+const inTab=list=>tab===ALL?list:list.filter(s=>lists(s).includes(tab));
+function drawTabs(){
+  const T=$('tabs');T.textContent='';const names=[ALL,FAV,...myTabs];
+  if(!names.includes(tab))tab=ALL;
+  for(const t of names){const b=document.createElement('button');b.setAttribute('role','tab');b.setAttribute('aria-selected',t===tab);
+    b.textContent=t===ALL?'All':t===FAV?'\u2605 Favorites':t;const n=document.createElement('span');n.className='n';n.textContent=t===ALL?songs.length:songs.filter(s=>lists(s).includes(t)).length;b.append(n);
+    b.onclick=()=>{tab=t;ls.set('pp_tab',t);drawList()};T.append(b)}
+  const a=document.createElement('button');a.className='add';a.textContent='+ Tab';a.title='Make your own tab';a.onclick=()=>nameTab('',v=>{if(!v)return;if([FAV,'All',...myTabs].some(x=>x.toLowerCase()===v.toLowerCase())){say('There\u2019s already a tab called '+v+'.');return}
+    saveTabs([...myTabs,v]);tab=v;ls.set('pp_tab',v);drawList();say('Made the tab '+v+'. Add songs with the \u22ef next to each song.')});T.append(a);
+  $('tabTools').hidden=tab===ALL||tab===FAV;
+}
+/* A small text box in the tab row, for a new tab's name or a new name for one. */
+function nameTab(old,done){
+  const T=$('tabs'),i=document.createElement('input');i.value=old;i.maxLength=24;i.placeholder='Tab name';i.setAttribute('aria-label','Tab name');
+  const at=old?[...T.children].find(b=>b.firstChild&&b.firstChild.data===old):T.lastChild;(at||T.lastChild).replaceWith(i);i.focus();i.select();
+  let fin=false;const end=ok=>{if(fin)return;fin=true;const v=i.value.replace(/\s+/g,' ').trim();drawList();done(ok&&v&&v!==old?v:null)};
+  i.onkeydown=e=>{if(e.key==='Enter')end(true);if(e.key==='Escape')end(false)};i.onblur=()=>end(true);
+}
+function saveTabs(t){myTabs=t;if(store&&store.setTabs)store.setTabs(t).catch(()=>say('Could not save your tabs. Check your connection.'))}
+async function setLists(s,next){const n={...s,lists:next};songs=songs.map(x=>x.id===s.id?n:x);drawList();await put(n)}
+function toggleTab(s,t){const has=lists(s).includes(t);setLists(s,has?lists(s).filter(x=>x!==t):[...lists(s),t]);say((has?'Took '+tidy(s.name)+' out of ':'Added '+tidy(s.name)+' to ')+t+'.')}
+function closeMenu(){$('menu').hidden=true}
+function songMenu(s,from){
+  const M=$('menu');M.textContent='';const p=document.createElement('p');p.textContent='Tabs for '+tidy(s.name);M.append(p);
+  for(const t of [FAV,...myTabs]){const b=document.createElement('button');b.setAttribute('role','menuitemcheckbox');const on=lists(s).includes(t);b.setAttribute('aria-checked',on);
+    const c=document.createElement('span');c.className='ck';c.textContent=on?'\u2713':'';b.append(c,t===FAV?'\u2605 Favorites':t);
+    b.onclick=()=>{closeMenu();toggleTab(songs.find(x=>x.id===s.id)||s,t)};M.append(b)}
+  M.append(document.createElement('hr'));
+  const nb2=document.createElement('button');nb2.textContent='+ New tab with this song';nb2.onclick=()=>{closeMenu();nameTab('',v=>{if(!v)return;if([FAV,'All',...myTabs].some(x=>x.toLowerCase()===v.toLowerCase())){say('There\u2019s already a tab called '+v+'.');return}
+    saveTabs([...myTabs,v]);setLists(songs.find(x=>x.id===s.id)||s,[...lists(s),v]);say('Made the tab '+v+' with '+tidy(s.name)+' in it.')})};M.append(nb2);
+  const r=from.getBoundingClientRect();M.hidden=false;M.style.left=Math.min(r.left,innerWidth-M.offsetWidth-8)+'px';M.style.top=Math.min(r.bottom+4,innerHeight-M.offsetHeight-8)+'px';
+  const f=M.querySelector('button');if(f)f.focus();
+}
+addEventListener('pointerdown',e=>{if(!$('menu').hidden&&!$('menu').contains(e.target))closeMenu()});
+addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('menu').hidden){closeMenu();e.stopPropagation()}},true);
+$('tabRename').onclick=()=>{const old=tab;nameTab(old,async v=>{if(!v)return;if([FAV,'All',...myTabs].some(x=>x!==old&&x.toLowerCase()===v.toLowerCase())){say('There\u2019s already a tab called '+v+'.');return}
+  saveTabs(myTabs.map(x=>x===old?v:x));tab=v;ls.set('pp_tab',v);for(const s of songs.filter(x=>lists(x).includes(old)))await setLists(s,lists(s).map(x=>x===old?v:x));say('Renamed the tab to '+v+'.')})};
+$('tabDel').onclick=()=>{const t=tab,inIt=songs.filter(s=>lists(s).includes(t));
+  choose('Delete the tab '+t+'? '+(inIt.length?'Its '+inIt.length+' song'+(inIt.length>1?'s stay':' stays')+' in All.':'It has no songs.'),[
+    {label:'Delete tab',fn:async()=>{saveTabs(myTabs.filter(x=>x!==t));tab=ALL;ls.set('pp_tab',ALL);for(const s of inIt)await setLists(s,lists(s).filter(x=>x!==t));drawList();say('Deleted the tab '+t+'.')}},
+    {label:'Cancel',fn:()=>{}}])};
+
+function drawList(){
+  const L=$('list');L.textContent='';
+  if(!store){L.innerHTML='<p class="none">Loading your songs…</p>';return}
+  if(!songs.length)L.innerHTML='<p class="none">No saved songs yet. Import a file, or press New song and paste a sheet.</p>';
+  $('count').textContent=songs.length?songs.length:'';$('find').hidden=songs.length<6;
+  drawTabs();
+  const q=$('find').value.trim().toLowerCase(),shown=inTab(songs).filter(s=>!q||tidy(s.name).toLowerCase().includes(q)||String(s.name||'').toLowerCase().includes(q));
+  visible=shown;
+  if(songs.length&&!shown.length)L.innerHTML='<p class="none">'+(q?'No songs match.':tab===FAV?'No favorites yet. Hover a song and click its \u2606 star.':'No songs in this tab yet. Hover a song, click \u22ef and pick this tab.')+'</p>';
+  for(const s of shown){
+    const b=document.createElement('button'),n=document.createElement('span'),d=document.createElement('span');
+    n.className='t';d.className='m';n.textContent=tidy(s.name);b.title=s.name||'Untitled';
+    d.textContent=tempoOf(s.delay,s.npb)+' BPM'+(s.tr?'  ·  Transpose '+sign(s.tr):'');b.append(n);
+    const acts=document.createElement('span');acts.className='acts2';
+    if(s.id===cur&&playing){const e=document.createElement('span');e.className='live';e.setAttribute('aria-label','Playing');e.innerHTML='<i></i><i></i><i></i>';acts.append(e)}
+    const fav=lists(s).includes(FAV),st=document.createElement('span');st.className='star'+(fav?' on':'');st.textContent=fav?'\u2605':'\u2606';st.setAttribute('role','button');st.tabIndex=0;
+    st.title=fav?'Remove from Favorites':'Add to Favorites';st.setAttribute('aria-label',st.title);
+    st.onclick=e=>{e.stopPropagation();toggleTab(s,FAV)};st.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();e.stopPropagation();toggleTab(s,FAV)}};
+    const mo=document.createElement('span');mo.className='more';mo.textContent='\u22ef';mo.setAttribute('role','button');mo.tabIndex=0;mo.title='Tabs';mo.setAttribute('aria-label','Tabs for '+tidy(s.name));
+    mo.onclick=e=>{e.stopPropagation();songMenu(s,mo)};mo.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();e.stopPropagation();songMenu(s,mo)}};
+    acts.append(st,mo);b.append(acts,d);
+    if(s.id===cur){b.className='on';b.setAttribute('aria-current','true')}
+    b.onclick=()=>{if(s.id===cur)return;picked(s.id);const d=draft();flush();stop();open(songs.find(x=>x.id===s.id));if(d){say('Your unsaved sheet was put aside.');offer('Get it back',()=>{back(d);say('Your unsaved sheet is back.')})}};L.append(b);
+  }
+}
+let curMidi='';
+function open(s){
+  cur=s&&s.id||null;curMidi=s&&s.midi||'';ls.set('pp_cur',cur);
+  $('name').value=s?s.name||'':'';$('sheet').value=s?s.sheet||'':'';setTr(s&&+s.tr||0);nb=s&&+s.npb||4;$('npb').value=nb;saved=s?+s.delay||125:125;dirty=false;
+  startAt=0;setDelay(saved);$('del').disabled=!cur;locked=!!(s&&(s.sheet||'').trim());drawList();view();
+  if(s&&s.tr)say(trTip(s.tr,true));
+}
+function touch(){dirty=true;clearTimeout(saveT);saveT=setTimeout(flush,600)}
+/* A sheet that was never saved stays a draft on this device: only Save puts it in the list. */
+const isExample=()=>$('name').value===EXAMPLE.name&&$('sheet').value===EXAMPLE.sheet;
+function draft(){return !cur&&$('sheet').value.trim()&&!isExample()?{cur:null,name:$('name').value,sheet:$('sheet').value,saved,nb,tr}:null}
+function back(d){stop();cur=d.cur;ls.set('pp_cur',cur);$('name').value=d.name;$('sheet').value=d.sheet;nb=d.nb||4;$('npb').value=nb;setTr(d.tr||0);saved=d.saved;setDelay(saved);dirty=!cur;$('del').disabled=!cur;drawList();view();if(!cur)ls.set('pp_draft',draft())}
+let puts=0,putAt=0;
+async function put(s){puts++;try{await store.set(s);return true}catch(e){say('Could not save. Check your connection and try again.');dirty=true;return false}finally{puts--;putAt=Date.now()}}
+function flush(force){
+  clearTimeout(saveT);if(!cur&&force!==true){ls.set('pp_draft',draft());return}
+  if(!dirty||!store||!$('sheet').value.trim())return;
+  dirty=false;ls.set('pp_draft',null);const was=songs.find(x=>x.id===cur)||{},s={...was,id:cur||(cur=uid()),name:$('name').value.trim()||'Untitled',sheet:$('sheet').value,delay:saved,npb:nb,tr};if(curMidi)s.midi=curMidi;else delete s.midi;
+  ls.set('pp_cur',cur);songs=[...songs.filter(x=>x.id!==s.id),s].sort(byName);$('del').disabled=false;drawList();
+  if(!playing)say('Saved.');return put(s);
+}
+/* Save keeps the speed on screen, even one reached with the arrows during a song. */
+let flashT=0;
+async function saveNow(){
+  if(!store){say('Your songs are still loading. Try again in a moment.');return}
+  if(!$('sheet').value.trim()){say('Paste a sheet first.');$('sheet').focus();return}
+  if(!$('name').value.trim()){say('Give it a name first.');$('name').focus();return}
+  saved=delay;const at=bpm();$('keep').hidden=true;dirty=true;
+  if(!await flush(true))return;
+  if(!playing)say('Saved at '+at+' BPM.');
+  const b=$('save');b.textContent='Saved at '+at+' BPM';clearTimeout(flashT);flashT=setTimeout(()=>b.textContent='Save',1800);
+}
+$('save').onclick=saveNow;
+$('name').oninput=touch;$('sheet').oninput=()=>{startAt=0;const t=findTr($('sheet').value);if(t!==null&&t!==tr){setTr(t);say('This sheet says transpose '+sign(t)+'. '+trTip(t))}touch()};
+/* Transpose: what to set on the Roblox piano. Sheets often say it in a line like "# Transpose by: 4". */
+let tr=0;
+const sign=t=>(t>0?'+':'')+t;
+function findTr(text){const m=String(text).match(/transpos\w*\s*(?:by|to)?\s*[:=]?\s*([+-]?\d{1,2})\b/i);return m?clamp(+m[1],-24,24):null}
+/* With "App transposes" on, the app presses keys shifted along the 61-key piano, so Roblox stays at 0. */
+const autoTr=()=>$('auto').checked;
+function trTip(t,song){return autoTr()?'Keep the Roblox piano at Transposition 0. The app plays it '+sign(t)+' for you.':'Set the Roblox piano\u2019s Transposition to '+sign(t)+(song?' for this song.':'.')}
+function shiftKey(c,t){const i=ORDER.indexOf(c);if(i<0||!t)return c;let j=i+t;while(j>=ORDER.length)j-=12;while(j<0)j+=12;return ORDER[j]}
+function shiftKeys(k,t){let o='';for(const c of k){const x=shiftKey(c,t);if(!o.includes(x))o+=x}return o}
+function trWhere(){$('trWhere').textContent=autoTr()?'(the app does it)':'(set in Roblox)';$('trLab').title=autoTr()?'The app plays the song this many steps up or down. Keep the Roblox piano at 0.':'Set the Roblox piano\u2019s Transposition to this number'}
+function setTr(t){tr=clamp(Math.round(+t||0),-24,24);if(document.activeElement!==$('trans'))$('trans').value=sign(tr);$('trans').classList.toggle('on',tr!==0)}
+function bumpTr(by){setTr(tr+by);$('trans').value=sign(tr);touch();say(tr?trTip(tr):'No transposing for this song.')}
+$('trDown').onclick=()=>bumpTr(-1);$('trUp').onclick=()=>bumpTr(1);
+$('trans').oninput=()=>{const v=parseInt($('trans').value);if(!isNaN(v)){setTr(v);touch()}};
+$('trans').onblur=()=>$('trans').value=sign(tr);
+$('clear').onclick=()=>{
+  if(!$('sheet').value.trim()){say('The sheet is already empty.');return}
+  flush();stop();const d={cur,name:$('name').value,sheet:$('sheet').value,saved,nb,tr},kept=cur&&d.name;
+  cur=null;ls.set('pp_cur',null);ls.set('pp_draft',null);$('name').value=$('sheet').value='';dirty=false;setTr(0);setDelay(saved);$('del').disabled=true;drawList();
+  locked=false;view();say(kept?'Cleared. '+kept+' is still saved in your list.':'Cleared.');offer('Undo',()=>{back(d);say('Restored.')});$('sheet').focus();
+};
+$('newBtn').onclick=()=>{const d=draft();flush();ls.set('pp_draft',null);stop();open(null);if(d)offer('Get the last sheet back',()=>back(d));say('Name it, paste the sheet, set the tempo, then press Save.');$('name').focus()};
+$('del').onclick=()=>{
+  const s=songs.find(x=>x.id===cur);if(!s)return;
+  clearTimeout(saveT);dirty=false;stop();songs=songs.filter(x=>x!==s);open(null);say('Deleted '+s.name+'.');
+  store.del(s.id).catch(()=>say('Could not delete it. Check your connection.'));
+  offer('Undo',()=>{songs=[...songs,s].sort(byName);put(s);open(s);say('Restored.')});
+};
+
+/* A title is a line with a real word in it and no brackets, after a blank line. A bare number in it is a key delay in ms, as in the old script; "120 bpm" is a tempo. */
+function split(text,fallback){
+  const out=[];let c=null,body=[],blank=true;
+  let carry=null;
+  const push=()=>{const s=body.join('\n').trim();body=[];if(!s)return;
+    const t=findTr(s);if(!s.split('\n').some(l=>l.trim()&&!/^\s*(#|\/\/)/.test(l))){if(t!==null)carry=t;return}
+    out.push({name:fallback,delay:95,...c,sheet:s,tr:t!==null?t:carry!==null?carry:0});carry=null};
+  for(const line of text.split(/\r?\n/)){
+    let t=line.trim();
+    if(blank&&!/^(#|\/\/)/.test(t)&&t.length<80&&!/[\[\]|]/.test(t)&&/(^|\s)\(?[A-Za-z']{3,}/.test(t)){
+      push();let delay=95;const m=t.match(/(^|\s)(\d{2,4})\s*(ms|bpm)?(?=\s|$)/i);
+      if(m&&+m[2]>=20&&+m[2]<=2000){delay=/bpm/i.test(m[3]||'')?15000/m[2]:+m[2];t=t.replace(m[0],' ')}
+      c={name:t.replace(/\s+/g,' ').trim()||fallback,delay};
+    }else body.push(line);
+    blank=!t;
+  }
+  push();return out;
+}
+/* ---------- MIDI files: read one and write it as a sheet, the way Claude does ---------- */
+/* Reads a standard MIDI file (type 0 or 1). Returns {name, sheet, delay, npb, tr, info} or throws an Error with a plain message. */
+function readMidi(buf){
+  const b=new Uint8Array(buf);let p=0;
+  const u32=()=>{const v=(b[p]<<24|b[p+1]<<16|b[p+2]<<8|b[p+3])>>>0;p+=4;return v},u16=()=>{const v=b[p]<<8|b[p+1];p+=2;return v};
+  const str=n=>{let s='';for(let i=0;i<n;i++)s+=String.fromCharCode(b[p+i]);p+=n;return s};
+  const vlq=()=>{let v=0,c;do{if(p>=b.length)throw new Error('This MIDI file is cut short.');c=b[p++];v=v*128+(c&127)}while(c&128);return v};
+  if(b.length<14||str(4)!=='MThd')throw new Error('That isn\u2019t a MIDI file.');
+  const hl=u32(),start=p;u16();const ntr=u16(),div=u16();p=start+hl;
+  if(div&0x8000)throw new Error('This MIDI file keeps time in a way the app can\u2019t read (SMPTE).');
+  const tpb=div||480,notes=[],tempos=[],sigs=[];
+  for(let t=0;t<ntr&&p+8<=b.length;t++){
+    const id=str(4),len=u32(),end=Math.min(b.length,p+len);
+    if(id!=='MTrk'){p=end;continue}
+    let tick=0,run=0;
+    while(p<end){
+      tick+=vlq();let st=b[p];
+      if(st&0x80){p++;if(st<0xF0)run=st}else st=run;
+      if(st===0xFF){const ty=b[p++],l=vlq();
+        if(ty===0x51&&l>=3)tempos.push([tick,b[p]<<16|b[p+1]<<8|b[p+2]]);
+        if(ty===0x58&&l>=2)sigs.push([tick,b[p],1<<b[p+1]]);
+        p+=l}
+      else if(st===0xF0||st===0xF7){p+=vlq()}
+      else{const hi=st&0xF0,ch=st&15;
+        if(hi===0xC0||hi===0xD0)p+=1;
+        else{const a=b[p],v=b[p+1];p+=2;if(hi===0x90&&v>0&&ch!==9)notes.push([tick,a])}}
+    }
+    p=end;
+  }
+  if(!notes.length)throw new Error('No piano notes found in that MIDI file.');
+  notes.sort((x,y)=>x[0]-y[0]);tempos.sort((x,y)=>x[0]-y[0]);
+  return{tpb,notes,tempos,sigs};
+}
+function midiToSheet(buf,name){
+  const {tpb,notes,tempos,sigs}=readMidi(buf);
+  /* The grid: the coarsest of quarter, eighth and sixteenth notes that nearly every note sits on, with only a few
+     notes halfway between steps. Those are played in short double-speed stretches. */
+  const near=(u,tol)=>notes.filter(([t])=>{const x=t/tpb/u;return Math.abs(x-Math.round(x))<=tol}).length/notes.length;
+  let u=0.25;for(const c of [1,0.5]){const a=near(c,0.2);if(a>=0.88&&near(c/2,0.2)-a<=0.035){u=c;break}}
+  const npb=Math.round(1/u),H=tpb*u/2;
+  /* Key: move it to use as few black keys as possible; Transpose puts it back. */
+  const pc=new Array(12).fill(0);for(const [,n] of notes)pc[n%12]++;
+  const W=[0,2,4,5,7,9,11];let shift=0,best=1e9;
+  for(const s of [0,-1,1,-2,2,-3,3,-4,4,-5,5,6]){let bad=0;for(let k=0;k<12;k++)if(!W.includes(((k+s)%12+12)%12))bad+=pc[k];if(bad<best){best=bad;shift=s}}
+  const rnd=x=>{const f=Math.floor(x),d=x-f;return d>0.5||(d===0.5&&f%2)?f+1:f};  // halves go to the even step
+  const occ=new Set(notes.map(([t])=>rnd(t/H))),S=new Map();let moved=0,snapped=0;
+  for(const [t,n0] of notes){
+    let s=rnd(t/H);const x=t/H;
+    if(s%2&&!occ.has(s-1)&&!occ.has(s+1)){s=x<s?s-1:s+1;snapped++}
+    let n=n0+shift;while(n<36){n+=12;moved++}while(n>96){n-=12;moved++}
+    if(!S.has(s))S.set(s,new Set());S.get(s).add(ORDER[n-36]);
+  }
+  const tok=s=>{const k=S.get(s);if(!k)return '-';const a=[...k].sort((x,y)=>ORDER.indexOf(x)-ORDER.indexOf(y)).join('');return a.length>1?'['+a+']':a};
+  const qpm=tick=>{let us=500000;for(const [t,v] of tempos){if(t<=tick+H/2)us=v;else break}return 60e6/us};
+  const sig=sigs.length?sigs[0]:[0,4,4],bar=Math.round(sig[1]*4/sig[2]/u*2);   // in half steps
+  let per=bar;while(per<16)per*=2;                                                    // a line is at least 8 grid steps
+  const first=Math.min(...S.keys()),last=Math.max(...S.keys());
+  const from=Math.floor(first/per)*per;
+  const base=Math.round(qpm(from*H));let cur=base,lines=[],marks=0;
+  for(let l=from;l<=last;l+=per){
+    let line='';
+    for(let w=l;w<l+per&&w<=last+1;w+=2){
+      const fast=S.has(w+1),want=Math.round(qpm(w*H))*(fast?2:1);
+      if(want!==cur){line+='<'+Math.min(600,Math.max(5,want))+'>';cur=want;marks++}
+      line+=tok(w)+(fast?tok(w+1):'');
+    }
+    lines.push(line);
+  }
+  let sheet=lines.join('\n').replace(/^[-\n]+/,'').replace(/[-\n]+$/,'');
+  return{name,sheet,delay:+(60000/(base*npb)).toFixed(4),npb,tr:-shift||0,
+    info:{notes:notes.length,bpm:base,npb,tr:-shift,moved,snapped,marks,tempos:new Set(tempos.map(x=>Math.round(60e6/x[1]))).size}};
+}
+
+/* ---------- A MIDI file against a sheet the person already has ----------
+   Keeps every note of their sheet. Lines the sheet up with the MIDI (by matching which notes sound, step by step),
+   then sets the song's tempo, adds tempo tags where the sheet's steps run faster or slower than the MIDI,
+   and sets Transpose so the sheet sounds in the MIDI's key. Old tempo tags are replaced. */
+/* The Transpose that makes a sheet sound in the MIDI's key: the shift that best matches which notes are used, weighted by how often. */
+function keyShift(midiNotes,sheetNotes){
+  /* Each one's key, by the Krumhansl-Kessler key profiles. Minor keys count as their relative major, so A minor and C major agree. */
+  const MAJ=[6.35,2.23,3.48,2.33,4.38,4.09,2.52,5.19,2.39,3.66,2.29,2.88],MIN=[6.33,2.68,3.52,5.38,2.6,3.53,2.54,4.75,3.98,2.69,3.34,3.17];
+  const home=list=>{const h=new Array(12).fill(0);for(const n of list)h[n%12]++;const mh=h.reduce((a,b)=>a+b,0)/12;
+    let best=-2,at=0;for(const [P,minor] of [[MAJ,0],[MIN,1]]){const mp=P.reduce((a,b)=>a+b,0)/12;
+      for(let t=0;t<12;t++){let xy=0,xx=0,yy=0;for(let k=0;k<12;k++){const x=h[(k+t)%12]-mh,y=P[k]-mp;xy+=x*y;xx+=x*x;yy+=y*y}const r=xy/Math.sqrt(xx*yy||1);if(r>best){best=r;at=minor?(t+3)%12:t}}}
+    return at};
+  let d=((home(midiNotes)-home(sheetNotes))%12+12)%12;if(d>6)d-=12;return d;
+}
+function sheetPitches(text,o){const r=[];for(const n of o.parse(text,o.rests))for(const c of n.k||''){const x=ORDER.indexOf(c);if(x>=0)r.push(x+36)}return r}
+function midiKeyFor(buf,text,o){const {notes}=readMidi(buf),p=sheetPitches(text,o);if(!p.length)throw new Error('This sheet has no notes.');return keyShift(notes.map(x=>x[1]),p)}
+function fitSheet(buf,text,o){
+  const {tpb,notes,tempos}=readMidi(buf),npb=o.npb||4;
+  /* MIDI onsets in ms, grouped into chords */
+  const T=[[0,500000]].concat(tempos.filter(t=>t[0]>0));let acc=[];{let ms=0,lt=0,us=500000;
+    for(const [tk,v] of tempos.length&&tempos[0][0]===0?[[0,tempos[0][1]],...tempos.slice(1)]:T){ms+=(tk-lt)*us/tpb/1000;acc.push([tk,ms,v]);lt=tk;us=v}}
+  const msAt=tk=>{let k=0;while(k+1<acc.length&&acc[k+1][0]<=tk)k++;const [t0,m0,us]=acc[k];return m0+(tk-t0)*us/tpb/1000};
+  const M=[];for(const [tk,n] of notes){const t=msAt(tk);const g=M[M.length-1];if(g&&t-g.t<35)g.p.push(n);else M.push({t,p:[n]})}
+  /* the sheet's notes, with each one's step number (rests count as steps) */
+  const clean=text.replace(/<\s*\d{1,3}\s*(?:bpm)?\s*>[ \t]?/gi,''),list=o.parse(clean,o.rests),S=[];
+  list.forEach((n,i)=>{if(n.k){const p=[...n.k].map(c=>ORDER.indexOf(c)).filter(x=>x>=0).map(x=>x+36);if(p.length)S.push({i,p,at:n.at})}});
+  if(S.length<4)throw new Error('This sheet is too short to line up with the MIDI.');
+  /* key: the shift that best matches which notes are used, weighted by how often */
+  const tr=keyShift(notes.map(x=>x[1]),S.flatMap(x=>x.p));
+  /* line them up: dynamic time warping on pitch-class sets; the sheet may start and end anywhere in the MIDI */
+  const pcs=(p,s)=>{let m=0;for(const q of p)m|=1<<(((q+s)%12+12)%12);return m};
+  const bits=m=>{let c=0;while(m){m&=m-1;c++}return c};
+  const sa=S.map(x=>pcs(x.p,tr)),ma=M.map(x=>pcs(x.p,0)),sTop=S.map(x=>((Math.max(...x.p)+tr)%12+12)%12),mTop=M.map(x=>Math.max(...x.p)%12);
+  const n=S.length,m=M.length;if(n*m>9e6)throw new Error('This song is too long to line up with the MIDI.');
+  const cost=(i,j)=>{const a=sa[i],b=ma[j],j1=bits(a&b)/bits(a|b);return 1-(0.6*j1+0.4*(sTop[i]===mTop[j]?1:0))};
+  const D=new Float32Array(n*m),B=new Uint8Array(n*m);
+  for(let i=0;i<n;i++)for(let j=0;j<m;j++){const c=cost(i,j);let v,b=0;
+    if(i===0)v=c+(j>0?0:0);                                   // the sheet may start anywhere in the MIDI
+    else{const d=j>0?D[(i-1)*m+j-1]:Infinity,u=D[(i-1)*m+j]+.3,l=j>0?D[i*m+j-1]+.3:Infinity;v=d;b=0;if(u<v){v=u;b=1}if(l<v){v=l;b=2}v+=c}
+    D[i*m+j]=v;B[i*m+j]=b}
+  /* where it ends: the sheet's last note somewhere in the MIDI, or the MIDI's last note somewhere in the sheet */
+  let bi=n-1,bj=0,bv=Infinity;
+  for(let j=0;j<m;j++){const v=D[(n-1)*m+j];if(v<bv){bv=v;bi=n-1;bj=j}}
+  for(let i=0;i<n-1;i++){const v=D[i*m+m-1]+0.5*(n-1-i);if(v<bv){bv=v;bi=i;bj=m-1}}   // sheet notes after the MIDI ends cost a little each
+  const match=new Array(n).fill(-1);let i=bi,j=bj;
+  for(;;){match[i]=j;if(i===0)break;const b=B[i*m+j];if(b===0){i--;j--}else if(b===1)i--;else j--;if(j<0)break}
+  /* anchors: sheet notes that matched well, in order */
+  const A=[];for(let k=0;k<n;k++){const j=match[k];if(j<0)continue;if(cost(k,j)<=0.45&&(!A.length||(M[j].t>A[A.length-1].t&&list[S[k].i]&&true)))A.push({k,step:S[k].i,t:M[j].t})}
+  const good=A.length/(bi+1);
+  if((A.length<4||good<0.35)&&o.force){
+    /* Best guess: each step of the sheet is one 1/npb of a beat at the MIDI's starting tempo. Old tempo tags stay. */
+    const q=tempos.length?Math.round(60e6/tempos[0][1]):120;
+    return{sheet:text,delay:+(60000/(q*npb)).toFixed(4),tr,info:{guess:true,matched:Math.round(good*100),bpm:q,marks:0,tr,covered:0}};
+  }
+  if(A.length<4||good<0.35)throw new Error('This MIDI doesn\u2019t seem to match this sheet'+(good>=0.05?' (only '+Math.round(good*100)+'% of its notes line up).':'.'));
+  /* time per step between anchors, smoothed */
+  const seg=[];for(let a=0;a<A.length-1;a++){let b=a+1;while(b<A.length-1&&A[b].step-A[a].step<4)b++;const ds=A[b].step-A[a].step;if(ds>0)seg.push({from:A[a].step,to:A[b].step,r:(A[b].t-A[a].t)/ds})}
+  const med=v=>{const q=[...v].sort((x,y)=>x-y);return q[q.length>>1]};
+  const base=med(seg.map(x=>x.r));
+  const bpmOf=r=>Math.round(60000/(r*npb));
+  /* tempo per step: each step takes the rate of the segment it sits in, smoothed over neighbours */
+  const steps=list.length,rate=new Array(steps).fill(0);
+  for(let q=0;q<seg.length;q++){const lo=seg[Math.max(0,q-1)].r,mid=seg[q].r,hi=seg[Math.min(seg.length-1,q+1)].r,r=med([lo,mid,hi]);for(let st=seg[q].from;st<seg[q].to&&st<steps;st++)if(!rate[st])rate[st]=r}
+  let fill=base;for(let st=0;st<steps;st++){if(rate[st])fill=rate[st];else rate[st]=fill}
+  /* the song's tempo is the one it starts at */
+  const baseBpm=bpmOf(rate[0]||base);let cur=baseBpm,out='',from=0,marks=0,lastMk=-99;
+  for(let st=0;st<steps;st++){
+    const want=bpmOf(rate[st]),diff=Math.abs(want-cur)/cur;
+    if(diff>=0.07&&(st-lastMk>=2||diff>0.3)){const at=list[st].at;out+=clean.slice(from,at)+'<'+Math.min(600,Math.max(5,want))+'>';from=at;cur=want;marks++;lastMk=st}
+    else if(cur!==baseBpm&&Math.abs(want-baseBpm)/baseBpm<0.04&&Math.abs(cur-baseBpm)/baseBpm>=0.07){const at=list[st].at;out+=clean.slice(from,at)+'<'+baseBpm+'>';from=at;cur=baseBpm;marks++;lastMk=st}
+  }
+  out+=clean.slice(from);
+  return{sheet:out,delay:+(60000/(baseBpm*npb)).toFixed(4),tr,info:{matched:Math.round(good*100),bpm:baseBpm,marks,tr,covered:A.length?Math.round((A[A.length-1].step-A[0].step+1)/steps*100):0}};
+}
+let found=[];
+$('impBtn').onclick=()=>$('file').click();
+$('file').onchange=async e=>{
+  const f=e.target.files[0];e.target.value='';if(!f)return;
+  const buf=await f.arrayBuffer(),head=new Uint8Array(buf,0,Math.min(4,buf.byteLength));
+  if(String.fromCharCode(...head)==='MThd'||/\.midi?$/i.test(f.name)){
+    let r;try{r=midiToSheet(buf,f.name.replace(/(\.(mid|midi|txt))+$/i,'')||'MIDI song')}catch(err){say(err.message||'Could not read that MIDI file.');return}
+    const i=r.info;delete r.info;const file=f.name;r.midi=file;
+    const summary='MIDI: '+r.name+'. '+i.notes+' notes at '+i.bpm+' BPM'+(i.marks?', with '+i.marks+' tempo tags':'')+(r.tr?', transpose '+sign(r.tr):'')+(i.moved?'. '+i.moved+' notes moved an octave to fit the piano':'')+'.';
+    const sheetNow=$('sheet').value;
+    if(!cur||!sheetNow.trim()){found=[r];$('askMore').textContent='';$('askYes').hidden=false;$('askText').textContent=summary;$('ask').hidden=false;$('askYes').focus();return}
+    /* A song is open: fix its tempo and key from the MIDI, keeping its notes. Ask first, and say so plainly if it already has tempo changes or a MIDI. */
+    const name=$('name').value.trim()||'this song',hasTags=/<\s*\d{1,3}\s*(?:bpm)?\s*>/i.test(sheetNow);
+    const warn=curMidi?name+' already had a MIDI added ('+curMidi.replace(/(\.(mid|midi))+$/i,'')+'). Going ahead replaces what it set.':hasTags?name+' already has tempo changes. Going ahead replaces them.':'';
+    const o={parse,rests:$('rest').checked,npb:nb};
+    let fit=null,why='';try{fit=fitSheet(buf,sheetNow,o)}catch(err){why=err.message}
+    let key=null;try{key=midiKeyFor(buf,sheetNow,o)}catch(err){}
+    const keyOnly=key===null?null:{label:'Fix the key only',title:'Sets Transpose so your sheet plays in the MIDI\u2019s key. The tempo and notes stay as they are.',
+      fn:()=>applyToOpen({sheet:sheetNow,delay:saved,tr:key,midi:file},key===tr?'Transpose was already right for this MIDI ('+sign(key)+'). Nothing else changed.':'Transpose is now '+sign(key)+', so '+name+' plays in the MIDI\u2019s key. Nothing else changed.')};
+    const replace={label:'Replace the sheet with the MIDI\u2019s',title:'Uses the sheet made from the MIDI. Your notes are replaced; Undo brings them back.',fn:()=>applyToOpen({...r},'Replaced '+name+'\u2019s sheet with the MIDI version. '+summary.replace(/^MIDI: [^.]*\. /,''))},
+      add={label:'Add as a new song',fn:()=>{found=[r];$('askYes').click()}},cancel={label:'Cancel',fn:()=>say('Nothing changed.')};
+    if(!fit){
+      let guess=null;try{guess=fitSheet(buf,sheetNow,{...o,force:true})}catch(err){}
+      const anyway=guess&&{label:'Fix it anyway (best guess)',title:'Sets the MIDI\u2019s starting tempo, counting each step of your sheet as 1/'+nb+' of a beat, and the key. Your tempo tags stay. Undo puts it back.',
+        fn:()=>applyToOpen({sheet:guess.sheet,delay:guess.delay,tr:guess.tr,midi:file},'Best guess for '+name+': '+guess.info.bpm+' BPM, transpose '+sign(guess.tr)+'. If it sounds off, press Undo.')};
+      choose('MIDI: '+r.name+'. '+why+' It can still set a best-guess tempo'+(guess?' ('+guess.info.bpm+' BPM)':'')+' and key'+(key!==null?' (transpose '+sign(key)+')':'')+', fix just the key, replace the sheet with the MIDI version, or add it as a new song.',[anyway,keyOnly,replace,add,cancel].filter(Boolean),warn);return}
+    const fi=fit.info,steps=parse(sheetNow,$('rest').checked).length||1,busy=fi.marks/steps>0.15;
+    const what='It lines up with '+fi.matched+'% of '+name+'\u2019s notes'+(fi.covered<90?' (the MIDI covers about '+fi.covered+'% of your sheet; the rest keeps the main tempo)':'')+'. Your notes stay the same: the tempo becomes '+fi.bpm+' BPM'+(fi.marks?' with '+fi.marks+' tempo tags':'')+', transpose '+sign(fit.tr)+'.'+(busy?' Your sheet\u2019s spacing doesn\u2019t follow the song\u2019s rhythm, so that\u2019s a lot of tags: the MIDI\u2019s own sheet may play more evenly.':'');
+    choose('MIDI: '+r.name+'. '+what,[{label:'Fix '+(name.length>24?'this song':name)+'\u2019s tempo and key',fn:()=>applyToOpen({sheet:fit.sheet,delay:fit.delay,tr:fit.tr,midi:file},'Updated '+name+': '+fi.bpm+' BPM'+(fi.marks?', '+fi.marks+' tempo tags':'')+', transpose '+sign(fit.tr)+'. Your notes are unchanged.')},keyOnly,replace,add,cancel].filter(Boolean),warn);
+    return;
+  }
+  found=split(new TextDecoder().decode(buf),f.name.replace(/\.[^.]+$/,''));
+  if(!found.length){say('No sheets found in that file.');return}
+  const names=found.slice(0,8).map(s=>s.name).join(', ')+(found.length>8?', and '+(found.length-8)+' more':'');
+  $('askText').textContent='Found '+found.length+(found.length===1?' song: ':' songs: ')+names+'.';$('ask').hidden=false;$('askYes').focus();
+};
+$('askNo').onclick=()=>{$('ask').hidden=true;found=[];$('askMore').textContent='';$('askYes').hidden=false};
+/* A choice bar: each button does its job and closes the bar. */
+function choose(text,opts,warn){
+  const A=$('askText');A.textContent=text;if(warn){const b=document.createElement('b');b.textContent=' '+warn;A.append(b)}
+  const M=$('askMore');M.textContent='';$('askYes').hidden=true;
+  opts.forEach((o,i)=>{const b=document.createElement('button');b.textContent=o.label;if(o.title)b.title=o.title;if(i===0)b.className='go';b.onclick=()=>{$('ask').hidden=true;M.textContent='';$('askYes').hidden=false;o.fn()};M.append(b)});
+  $('ask').hidden=false;const f=M.querySelector('button');if(f)f.focus();
+}
+/* Put a MIDI's tempo and key into the open song, or its whole sheet. Undo brings the old one back. */
+function applyToOpen(upd,msg){
+  const d={cur,name:$('name').value,sheet:$('sheet').value,saved,nb,tr},oldMidi=curMidi;stop();
+  $('sheet').value=upd.sheet;if(upd.npb){nb=upd.npb;$('npb').value=nb}setTr(upd.tr||0);saved=upd.delay;setDelay(saved);curMidi=upd.midi;startAt=0;dirty=true;locked=true;view();flush();
+  say(msg);offer('Undo',()=>{back(d);curMidi=oldMidi;dirty=true;flush();say('Put back the way it was.')});
+}
+$('askYes').onclick=async()=>{
+  $('ask').hidden=true;if(!store){say('Your songs are still loading. Try again in a moment.');return}
+  flush();stop();const add=found.map(s=>({...s,id:uid()}));found=[];
+  songs=[...songs,...add].sort(byName);open(add[0]);picked(add[0].id);say('Added '+add.length+(add.length===1?' song.':' songs.'));
+  for(const s of add)await put(s);
+};
+
+/* ---------- speed and settings ---------- */
+/* Songs keep the gap between notes in ms; the screen shows it as BPM = 60000 / (gap x notes per beat). */
+let delay=125;
+const tempoOf=(ms,n)=>Math.round(60000/((+ms||125)*(+n||4))),bpm=()=>tempoOf(delay,nb);
+const human=()=>+$('human').value;
+function sendDelay(){tell('delay '+Math.round(delay*1000))}
+function setDelay(ms){delay=clamp(ms,20,4000);if(document.activeElement!==$('delay'))$('delay').value=bpm();$('keep').hidden=true}
+function setTempo(b){setDelay(60000/(Math.max(1,b)*nb));sendDelay();if(!playing){saved=delay;touch()}}
+function change(by){const m=mkEdit();if(m){setMarker(m.bpm+by);return}setTempo(bpm()+by);$('delay').value=bpm()}
+/* One tap is 1 BPM. Held down, repeats arrive close together: 10 BPM a second at first, then 30, then 80. */
+let hold={dir:0,at:0,from:0,part:0};
+function nudge(dir){
+  const t=performance.now(),gap=t-hold.at;
+  if(dir!==hold.dir||gap>75){hold={dir,at:t,from:t,part:0};change(dir);return}
+  const s=(t-hold.from)/1000;hold.part+=(s<1?10:s<2.5?30:80)*gap/1000;hold.at=t;
+  const n=Math.floor(hold.part);if(n){hold.part-=n;change(dir*n)}
+}
+function holdable(b,dir){
+  let t=0;const end=()=>{clearTimeout(t);t=0};
+  b.onpointerdown=e=>{if(e.button)return;end();hold.dir=0;nudge(dir);const again=()=>{nudge(dir);t=setTimeout(again,40)};t=setTimeout(again,400)};
+  b.onpointerup=b.onpointerleave=b.onpointercancel=end;b.oncontextmenu=e=>e.preventDefault();
+  b.onclick=e=>{if(!e.detail){hold.dir=0;nudge(dir)}};
+}
+function prefs(){$('humanLab').textContent=human()?'Human timing: '+human()+'%':'Human timing: off';ls.set('pp_set',{h:human(),r:$('rest').checked,g:$('guard').checked,n:$('natural').checked,a:autoTr()});trWhere();tell('human '+human());tell('guard '+($('guard').checked?1:0));tell('natural '+($('natural').checked?1:0))}
+holdable($('fast'),1);holdable($('slow'),-1);
+$('npb').onchange=()=>{nb=+$('npb').value;$('delay').value=bpm();touch()};
+$('delay').oninput=()=>{const v=parseInt($('delay').value);if(v>=5&&60000/(v*nb)>=20){if(mkEdit())setMarker(v,true);else setTempo(v)}};
+$('delay').onblur=()=>{const m=mkEdit();$('delay').value=m?m.bpm:bpm()};
+$('human').oninput=$('guard').onchange=$('natural').onchange=prefs;
+$('auto').onchange=()=>{prefs();if(tr)say(trTip(tr))};$('rest').onchange=()=>{prefs();view()};
+function offer(label,fn){const k=$('keep');k.textContent=label;k.hidden=false;k.onclick=()=>{k.hidden=true;fn()}}
+let said='';function say(t){said=t;$('status').textContent=t;const m=document.getElementById('mStat');if(m)m.textContent=t}
+
+/* ---------- the piano: 61 keys, and a plain struck-string sound ---------- */
+const ORDER='1!2@34$5%6^78*9(0qQwWeErtTyYuiIoOpPasSdDfgGhHjJklLzZxcCvVbBnm',keyEl={};
+{let w=0;const K=$('keys');for(const c of ORDER){const black=/[A-Z!@$%^*(]/.test(c),e=document.createElement(black?'u':'b');
+  if(black)e.style.left='calc('+(w/36*100)+'% - .875%)';else{e.textContent=c;w++}
+  e.onpointerdown=()=>{sound(c);light(c)};keyEl[c]=e;K.append(e)}}
+let ac=null,out=null;
+function audio(){
+  if(!ac){ac=new (window.AudioContext||window.webkitAudioContext)();out=ac.createDynamicsCompressor();const g=ac.createGain();g.gain.value=.5;out.connect(g).connect(ac.destination)}
+  if(ac.state==='suspended')ac.resume().catch(()=>{});
+}
+function sound(keys){
+  audio();const t=ac.currentTime+.005;
+  for(const c of keys){const i=ORDER.indexOf(c);if(i<0)continue;
+    const f=440*2**((36+i-69)/12),len=2.6-i*.025;
+    for(const [n,a,d] of [[1,.34,1],[2,.13,.6],[3,.07,.4],[4.02,.03,.25]]){
+      const o=ac.createOscillator(),g=ac.createGain();o.frequency.value=f*n;
+      g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(a,t+.004);g.gain.exponentialRampToValueAtTime(.0004,t+len*d);
+      o.connect(g).connect(out);o.start(t);o.stop(t+len*d+.02)}}
+}
+let lit=[],litT=0;
+function light(keys){lit.forEach(e=>e.classList.remove('on'));lit=[...keys].map(c=>keyEl[c]).filter(Boolean);lit.forEach(e=>e.classList.add('on'));clearTimeout(litT);litT=setTimeout(()=>{lit.forEach(e=>e.classList.remove('on'));lit=[]},170)}
+
+/* ---------- playing ---------- */
+let playing=false,paused=false,notes=[],spans=[],run=0,here=true;
+function parse(text,rests){
+  const skip=[...text.matchAll(/^[ \t]*(#|\/\/).*$/gm)].map(m=>[m.index,m.index+m[0].length]);
+  const r=[];let t=0;for(const m of text.matchAll(/<\s*(\d{1,3})\s*(?:bpm)?\s*>|\[([^\[\]\r\n]*)\]|\{([^{}\r\n]*)\}|\S| +/gi)){
+    if(skip.some(([a,b])=>m.index>=a&&m.index<b))continue;
+    if(m[1]!=null){t=clamp(+m[1],5,600);continue}
+    let k;const ch=m[2]!=null?m[2]:m[3];if(ch!=null){k=ch.replace(/[\s|/.\-]/g,'');if(!k)continue}
+    else if(m[0][0]===' '){if(!rests)continue;k=''}
+    else if('[]{}'.includes(m[0]))continue;
+    else k='|-/.~,'.includes(m[0])?'':m[0];
+    const n={k:k.replace(/~/g,''),at:m.index,len:m[0].length};if(t){n.t=t;t=0}r.push(n)}
+  return r;
+}
+function buttons(){$('play').firstChild.data=playing?'Restart':startAt?'Play from here':'Play';$('pause').firstChild.data=paused?'Resume':'Pause';$('pause').disabled=$('stop').disabled=!playing;$('roll').hidden=!(playing||locked);$('sheet').hidden=locked;$('lock').textContent=locked?'Edit sheet':'Done';$('hl').hidden=locked;if(!locked)paintHl();const mk=locked&&startAt>0&&!playing;$('tempoHere').hidden=!mk||!!markerAt(startAt);showTempo();$('lock').setAttribute('aria-pressed',!locked);tick()}
+/* The play view (locked) is the default: clicking a note starts from there. Edit sheet switches to typing. */
+function esc(t){return t.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')}
+function paintHl(){const t=$('sheet').value;$('hl').innerHTML=t.split(/(<\s*\d{1,3}\s*(?:bpm)?\s*>)/i).map((x,i)=>i%2?'<mark>'+esc(x)+'</mark>':esc(x)).join('')+'\n ';$('hl').scrollTop=$('sheet').scrollTop}
+$('sheet').addEventListener('input',paintHl);$('sheet').addEventListener('scroll',()=>{$('hl').scrollTop=$('sheet').scrollTop});
+let locked=true,base=0,startAt=0;
+function buildRoll(){
+  const text=$('sheet').value,R=$('roll');notes=parse(text,$('rest').checked);R.textContent='';spans=[];let p=0;
+  const gap=(a,b)=>{const seg=text.slice(a,b);let q=0;for(const m of seg.matchAll(/<\s*\d{1,3}\s*(?:bpm)?\s*>/gi)){R.append(seg.slice(q,m.index));const e=document.createElement('b');e.className='mk';e.textContent=m[0];e.dataset.at=a+m.index;e.dataset.len=m[0].length;e.title='Tempo change. Click to remove it.';R.append(e);q=m.index+m[0].length}R.append(seg.slice(q))};
+  for(const n of notes){gap(p,n.at);const i=document.createElement('i');i.textContent=text.slice(n.at,p=n.at+n.len);R.append(i);spans.push(i)}
+  gap(p,text.length);
+  if(startAt>=notes.length)startAt=0;if(startAt)spans[startAt].className='start';
+}
+/* Left and Right: the previous or next song in the list. A song that was playing goes straight on with the new one. */
+function nextSong(dir){
+  const pool=visible.length?visible:songs;
+  if(!pool.length){say('No saved songs to switch to yet.');return}
+  const i=pool.findIndex(x=>x.id===cur),n=pool.length,s=pool[i<0?(dir>0?0:n-1):(i+dir+n)%n];
+  if(!s||s.id===cur)return;
+  const go=playing||!!switchT,d=draft();flush();
+  if(go){cancelSwitch();stop();open(s);picked(s.id);countIn(s)}
+  else{stop();open(s);picked(s.id);if(!s.tr)say(s.name+'. Press Play, or F4 in your game.')}
+  if(d)offer('Get your unsaved sheet back',()=>back(d));
+  const b=$('list').querySelector('button.on');if(b)b.scrollIntoView({block:'nearest'});
+}
+/* Switching songs mid-play: stop, count down, then start the new song. */
+const SWITCH_DELAY=3;let switchT=0;
+function cancelSwitch(){if(!switchT)return false;clearInterval(switchT);switchT=0;return true}
+function countIn(s){
+  let n=SWITCH_DELAY;say(s.name+' starts in '+n+'\u2026');
+  switchT=setInterval(()=>{n--;if(n>0){say(s.name+' starts in '+n+'\u2026');return}
+    cancelSwitch();if(cur===s.id){play();say('Now playing '+s.name+'.')}},1000);
+}
+/* Tempo markers: <140> in a sheet switches to 140 BPM from the next note. */
+function setSheet(v){$('sheet').value=v;touch();buildRoll();buttons()}
+function tempoHere(){
+  if(!startAt||!notes[startAt]){say('Click the note where the tempo should change, then press Tempo here.');return}
+  setMarker(parseInt($('delay').value)||bpm());
+  say('From note '+(startAt+1)+' the tempo is '+$('delay').value+' BPM. Change it with Faster and Slower, or the arrows.');
+}
+/* The marker right before note i, if any. While one is marked, the tempo controls edit it. */
+function markerAt(i){
+  const n=notes[i];if(!n)return null;const text=$('sheet').value,from=i>0?notes[i-1].at+notes[i-1].len:0;
+  const m=text.slice(from,n.at).match(/<\s*(\d{1,3})\s*(?:bpm)?\s*>\s*$/i);
+  return m?{at:from+m.index,len:n.at-from-m.index,bpm:+m[1]}:null;
+}
+function mkEdit(){return locked&&!playing&&startAt>0?markerAt(startAt):null}
+function setMarker(b,typing){
+  b=clamp(Math.round(b),5,600);const m=markerAt(startAt),text=$('sheet').value,n=notes[startAt];
+  const at=m?m.at:n.at,end=m?m.at+m.len:n.at;
+  $('sheet').value=text.slice(0,at)+'<'+b+'> '+text.slice(end);touch();buildRoll();buttons();
+  if(!typing)$('delay').value=b;say('From note '+(startAt+1)+' the tempo is '+b+' BPM.');
+}
+function showTempo(){const m=mkEdit();if(document.activeElement!==$('delay'))$('delay').value=m?m.bpm:bpm();$('delay').title=m?'Tempo from the marked note on':''}
+function tempoAt(i){for(let j=Math.min(i,notes.length-1);j>=0;j--)if(notes[j].t)return notes[j].t;return 0}
+function view(){if(locked&&!playing)buildRoll();buttons()}
+$('tempoHere').onclick=tempoHere;
+$('roll').onclick=e=>{
+  if(e.target.classList.contains('mk')){if(playing)return;const a=+e.target.dataset.at,l=+e.target.dataset.len,old=$('sheet').value;
+    setSheet(old.slice(0,a)+old.slice(a+l).replace(/^ /,''));say('Tempo change removed.');offer('Undo',()=>{setSheet(old);say('Restored.')});return}
+  const i=spans.indexOf(e.target);if(i<0)return;
+  if(playing)stop();startAt=startAt===i?0:i;view();
+  say(startAt?'Starts at note '+(startAt+1)+'. Press Play, or F4 in your game.':'Starts from the beginning again.')};
+function editMode(on){if(on===!locked)return;if(on){locked=false;if(playing)stop()}else{flush();locked=true;if(!playing)$('roll').scrollTop=0}view()}
+$('lock').onclick=()=>{const on=locked;editMode(on);if(on){$('sheet').focus();say('Editing. Tempo tags like <140> show in red. Click Done when you\u2019re finished.')}else say('Click any note to start from there, or press Play.')};
+function play(from){
+  cancelSwitch();
+  if(from===undefined||typeof from==='object')from=startAt;
+  const R=$('roll'),keep=R.scrollTop;buildRoll();
+  if(!notes.length){say('Pick a song or paste a sheet first.');view();return}
+  from=from>0&&from<notes.length?from:0;base=from;
+  const by=autoTr()?tr:0;for(const n of notes)n.p=by?shiftKeys(n.k,by):n.k;
+  const t0=tempoAt(from);if(t0)setDelay(60000/(t0*nb));
+  setDelay(delay);$('delay').value=bpm();playing=true;paused=false;last=-1;drawList();run++;R.hidden=false;R.scrollTop=from?keep:0;buttons();
+  here=!helper;
+  if(helper){if(document.hasFocus())tell('own');sendDelay();tell('play '+notes.slice(from).map((n,j)=>(n.t&&j?'@'+Math.round(60000000/(n.t*nb))+':':'')+(n.p||'~')).join(' '))}
+  else{audio();if(document.activeElement===$('sheet')||document.activeElement===$('name'))document.activeElement.blur();loop(run,from)}
+}
+/* Times: when each note starts, from the tempo now and the sheet's tempo tags. */
+let TL=null;
+function timeline(){
+  const list=playing||locked?notes:parse($('sheet').value,$('rest').checked),key=list.length+'|'+delay+'|'+nb+'|'+saved+'|'+(list[0]&&list[0].at);
+  if(TL&&TL.key===key&&TL.list===list)return TL;
+  const tagged=list.some(n=>n.t),baseMs=tagged&&!playing?saved:delay,T=new Float64Array(list.length+1);let g=baseMs;
+  if(tagged&&playing){g=60000/((tempoAt(0)||tempoOf(saved,nb))*nb)}
+  for(let j=0;j<list.length;j++){if(list[j].t)g=60000/(list[j].t*nb);T[j+1]=T[j]+g}
+  return TL={key,list,T,total:T[list.length]};
+}
+const clock=ms=>{const s=Math.max(0,Math.round(ms/1000));return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')};
+function tick(i){
+  const L=timeline(),at=i!=null?i:playing?Math.max(0,last):startAt,t=L.total?Math.min(1,L.T[Math.min(at,L.list.length)]/L.total):0;
+  $('tNow').textContent=clock(L.total*t);$('tAll').textContent=clock(L.total);$('prog').style.width=$('knob').style.left=t*100+'%';
+  $('track').setAttribute('aria-valuenow',Math.round(t*100));$('track').setAttribute('aria-valuetext',clock(L.total*t)+' of '+clock(L.total));
+  $('progBox').classList.toggle('playing',playing);if(mini)miniTick(t,L.total);
+}
+function jumpTo(frac){
+  if(!locked&&!playing)editMode(false);
+  if(!playing)buildRoll();
+  const L=timeline();if(!L.list.length)return;
+  const want=clamp(frac,0,1)*L.total;let i=0;while(i<L.list.length-1&&L.T[i+1]<=want)i++;
+  if(playing){play(i);say('Jumped to '+clock(L.T[i])+'.')}
+  else{startAt=i;view();say(i?'Starts at '+clock(L.T[i])+'. Press Play, or F4 in your game.':'Starts from the beginning.')}
+}
+$('track').addEventListener('pointerdown',e=>{const r=$('track').getBoundingClientRect();jumpTo((e.clientX-r.left)/r.width)});
+$('track').addEventListener('keydown',e=>{const L=timeline();if(!L.total)return;const now=L.T[playing?Math.max(0,last):startAt]/L.total,step=5000/L.total;
+  if(e.key==='ArrowRight'||e.key==='ArrowLeft'){e.preventDefault();e.stopPropagation();jumpTo(now+(e.key==='ArrowRight'?step:-step))}});
+let last=-1;
+function mark(i){
+  if(notes[i].t){setDelay(60000/(notes[i].t*nb));$('delay').value=bpm()}
+  for(let j=Math.max(0,last);j<i;j++)spans[j].className='was';
+  const e=spans[i],R=$('roll');e.className='now';last=i;light(notes[i].p!=null?notes[i].p:notes[i].k);
+  const y=e.offsetTop-R.clientHeight/2+14;if(Math.abs(R.scrollTop-y)>30)R.scrollTop=y;
+  tick(i);say('Note '+(i+1)+' of '+notes.length);
+}
+async function loop(id,from){
+  let next=performance.now();
+  for(let i=from||0;i<notes.length&&run===id;i++){
+    while(paused&&run===id){await new Promise(r=>setTimeout(r,30));next=performance.now()}
+    if(run!==id)return;
+    if(notes[i].p)sound(notes[i].p);mark(i);
+    const start=next,f=1+(Math.random()*2-1)*human()/100;
+    for(;;){next=start+delay*f;const left=next-performance.now();if(left<=1||run!==id||paused)break;await new Promise(r=>setTimeout(r,Math.min(left,25)))}
+    if(performance.now()-next>200)next=performance.now();
+  }
+  if(run===id)ended('Finished.');
+}
+function ended(t){
+  playing=paused=false;run++;drawList();if(t==='Finished.')startAt=0;view();say(t);
+  if(notes.some(n=>n.t)){setDelay(saved);$('delay').value=bpm()}
+  else if(Math.abs(delay-saved)>.01){const d=delay;offer('Save at '+bpm()+' BPM',()=>{saved=d;setDelay(d);touch()})}
+}
+function stop(){if(cancelSwitch()&&!playing){say('Stopped.');return}if(!playing)return;tell('stop');ended('Stopped.')}
+function pause(){if(!playing)return;if(!here){tell('pause');return}paused=!paused;buttons();if(paused)say('Paused.')}
+$('play').onclick=()=>play();$('pause').onclick=pause;$('stop').onclick=stop;
+addEventListener('keydown',e=>{
+  if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='s'){e.preventDefault();saveNow();return}
+  if(e.ctrlKey||e.altKey||e.metaKey)return;
+  const k=e.key;
+  if(k==='F4')play();else if(k==='F8')pause();else if(k==='F6')stop();
+  else if((k==='ArrowUp'||k==='ArrowDown')&&!/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName))nudge(k==='ArrowUp'?1:-1);
+  else if((k==='ArrowLeft'||k==='ArrowRight')&&!/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName))nextSong(k==='ArrowRight'?1:-1);else return;
+  e.preventDefault();
+});
+
+/* ---------- mini player: a small window that can stay on top of the game ---------- */
+let mini=false;
+const FULL={width:1040,height:760,minWidth:720,minHeight:640};
+const MINI={width:480,height:200,minWidth:400,minHeight:190};
+function miniTick(t,total){$('mProg').style.width=$('mKnob').style.left=t*100+'%';$('mTime').textContent=clock(total*t)+' / '+clock(total)}
+function miniDraw(){
+  if(!mini)return;$('mName').textContent=$('name').value||'No song picked';$('mTempo').textContent=$('delay').value+' BPM';
+  $('mPlay').textContent=playing?'Restart':'Play';$('mPause').textContent=paused?'Resume':'Pause';$('mPause').disabled=$('mStop').disabled=!playing;
+}
+setInterval(miniDraw,250);
+async function onTopState(){try{return await desktop.permissions.state('overlay')}catch(e){return 'unavailable'}}
+async function windowFor(m,top){
+  const o={...(m?MINI:FULL)};if(m&&top)o.alwaysOnTop=true;
+  try{return await desktop.window.setOptions(o)}catch(e){if(o.alwaysOnTop){delete o.alwaysOnTop;return desktop.window.setOptions(o).catch(()=>null)}return null}
+}
+/* Changing the window's size limits or keeping it on top reloads the page, so the song stops: save first. */
+async function goMini(m,top){
+  if(!desktop||!desktop.window)return;
+  if(m&&top){const st=await desktop.permissions.request(['overlay']).catch(()=>null);top=!!st&&st.overlay==='granted';if(!top)say('Without permission to float, the mini player can\u2019t stay on top of Roblox.')}
+  flush(true);stop();ls.set('pp_mini',m?{top:!!top}:null);
+  const r=await windowFor(m,top);
+  if(r&&!r.reloading){mini=m;document.body.classList.toggle('mini',m);$('mPin').setAttribute('aria-pressed',!!(m&&top));miniDraw();tick()}
+}
+$('miniBtn').onclick=()=>goMini(true,true);
+$('mFull').onclick=()=>goMini(false);
+$('mPin').onclick=()=>{const on=$('mPin').getAttribute('aria-pressed')!=='true';goMini(true,on)};
+$('mPlay').onclick=()=>play();$('mPause').onclick=()=>pause();$('mStop').onclick=()=>stop();
+$('mPrev').onclick=()=>nextSong(-1);$('mNext').onclick=()=>nextSong(1);
+$('mSlow').onclick=()=>{change(-1);miniDraw()};$('mFast').onclick=()=>{change(1);miniDraw()};
+$('mTrack').addEventListener('pointerdown',e=>{const r=$('mTrack').getBoundingClientRect();jumpTo((e.clientX-r.left)/r.width)});
+
+/* ---------- the desktop app: a small helper presses the keys in the game ---------- */
+let desktop=null,helper=null,taken='';
+function tell(s){if(helper)helper.stdin.write(s+'\n').catch(()=>{})}
+function bar(text,label,fn,bad){$('desk').hidden=false;$('desk').className='bar'+(bad?' bad':'');$('deskText').textContent=text;$('deskBtn').hidden=!label;$('deskBtn').textContent=label||'';$('deskBtn').onclick=fn}
+function heard(line){
+  const i=line.indexOf(' '),a=i<0?line:line.slice(0,i),b=i<0?'':line.slice(i+1).trim();
+  if(a==='keys'){taken=b;if(b)bar('Another program is using '+b.replace(/,/g,', ')+'. Close your old piano script, then try again.','Try again',()=>tell('keys'),true);else $('desk').hidden=true;}
+  else if(a==='hot'){if(b==='play')play();else if(b==='next'||b==='prev')nextSong(b==='next'?1:-1);else nudge(b==='up'?1:-1)}
+  else if(!playing||here)return;
+  else if(a==='note'){const n=+b-1+base;if(spans[n])mark(n)}
+  else if(a==='state'){
+    if(b==='ready')say('Ready. Click into your game to start playing.');
+    if(b==='away')say('Waiting. Click back into your game.');
+    if(b==='paused'){paused=true;buttons();say('Paused. F8 to keep going.')}
+    if(b==='resumed'){paused=false;buttons();say('Resuming.')}
+    if(b==='done')ended('Finished.');if(b==='nopiano')ended('Stopped: Roblox isn\u2019t showing a piano. Sit at one and press F4.');if(b==='stopped')ended('Stopped.');
+  }
+}
+const VERSION='8';
+async function connect(){
+  bar('Getting the game keys ready…');
+  try{
+    const home=await desktop.os.homedir(),dir=home+'\\AppData\\Local\\PianoPlayer',exe=dir+'\\PianoHelper'+VERSION+'.exe';
+    await desktop.fs.mkdir(dir,{recursive:true});
+    if(!await desktop.fs.exists(exe)){
+      await desktop.fs.writeFile(dir+'\\PianoHelper.cs',$('helperSource').textContent,'utf8');
+      const r=await desktop.childProcess.exec('%WINDIR%\\Microsoft.NET\\Framework64\\v4.0.30319\\csc.exe /nologo /target:winexe /platform:x64 /optimize+ /r:System.Drawing.dll /out:PianoHelper'+VERSION+'.exe PianoHelper.cs',{cwd:dir,timeout:60000});
+      if(r.code!==0||!await desktop.fs.exists(exe))throw new Error((r.stdout||r.stderr||'the helper could not be built').trim().slice(0,200));
+    }
+    const p=desktop.childProcess.spawn(exe,[],{cwd:dir});let buf='',ok=false;
+    const lost=t=>{if(helper!==p&&ok)return;helper=null;if(playing&&!here)ended('Stopped.');bar(t,'Try again',connect,true)};
+    p.stdout.on('data',c=>{ok=true;buf+=c;let i;while((i=buf.indexOf('\n'))>=0){heard(buf.slice(0,i).trim());buf=buf.slice(i+1)}});
+    p.on('error',e=>lost('Could not start the game keys: '+e.message));
+    p.on('exit',()=>lost('The game keys stopped.'));
+    stop();helper=p;prefs();if(document.hasFocus())tell('own');$('keysWhere').hidden=false;
+    say('Ready for your game. Pick a song, click into the game and press F4.');
+  }catch(e){bar(String(e.message).startsWith('EPERM')?'Piano Player needs your permission to press keys in your game.':'Could not set up the game keys: '+e.message,'Try again',async()=>{
+    if(await desktop.permissions.state('full-access').catch(()=>'')==='denied')await desktop.permissions.manage().catch(()=>{});connect()},true)}
+}
+addEventListener('focus',()=>tell('own'));
+function icon(){
+  const c=document.createElement('canvas');c.width=c.height=256;const x=c.getContext('2d');
+  const r=(a,b,w,h,q,f)=>{x.fillStyle=f;x.beginPath();x.roundRect(a,b,w,h,q);x.fill()};
+  r(0,0,256,256,50,'#17181b');[0,1,2].forEach(i=>r(35+i*64,42,59,172,9,i===1?'#c23a4b':'#f1ece0'));[1,2].forEach(i=>r(32+i*64-18,38,37,102,7,'#17181b'));
+  return c.toDataURL('image/png');
+}
+async function setupDesktop(){
+  desktop=window.claude&&claude.use?await claude.use('desktop').catch(()=>null):null;
+  if(!desktop)return;
+  if(!desktop.fs){
+    const show=st=>{
+      if(st==='installed'&&desktop.install.open)bar('Here it plays with sound. To play in Roblox, open the installed app.','Open app',()=>desktop.install.open().catch(()=>{}));
+      else if(st==='available'||st==='cancelled'||st==='failed')bar('Here it plays with sound. To play in Roblox, install it as an app.','Install app',()=>desktop.install.request().then(show,()=>show('failed')));
+      else bar('Here it plays with sound. To play in Roblox, open this page in the Claude desktop app and install it.');
+    };
+    show(await desktop.install.state().catch(()=>'unavailable'));return;
+  }
+  desktop.app.dock.setIcon(icon()).catch(()=>{});
+  {const m=ls.get('pp_mini');let top=false;
+   if(m&&m.top)top=await onTopState()==='granted';
+   if(m){mini=true;document.body.classList.add('mini');$('mPin').setAttribute('aria-pressed',top);miniDraw();tick()}
+   $('miniBtn').hidden=false;
+   const r=await windowFor(!!m,top);if(r&&r.reloading)return;
+   if(m&&m.top&&!top)say('Press Stay on top to keep this over Roblox.')}
+  if(await desktop.os.platform()!=='win32'){bar('Playing in a game works on Windows only. Here it plays with sound.');return}
+  if(await desktop.permissions.state('full-access').catch(()=>'')==='granted')connect();
+  else bar('To play in your game, Piano Player needs permission to press keys for you.','Turn on game keys',connect);
+}
+
+/* ---------- start ---------- */
+function start(d){
+  const p=ls.get('pp_set');if(p){$('human').value=p.h;$('rest').checked=!!p.r;if(p.g===false)$('guard').checked=false;if(p.n===false)$('natural').checked=false;if(p.a===false)$('auto').checked=false}
+  prefs();buttons();
+  $('name').value=EXAMPLE.name;$('sheet').value=EXAMPLE.sheet;$('npb').value=nb;setDelay(EXAMPLE.delay);$('del').disabled=true;
+  say('Press Play to hear the example. Up and Down change the tempo.');
+  const was=d&&d.v===1?d:null,old=ls.get('pp_draft');
+  if(was){cur=was.cur;$('name').value=was.name;$('sheet').value=was.sheet;saved=was.saved;nb=was.nb||4;$('npb').value=nb;setDelay(saved);if(was.dirty)touch()}
+  else if(old&&old.sheet){$('name').value=old.name;$('sheet').value=old.sheet;saved=old.saved;nb=old.nb||4;$('npb').value=nb;setDelay(saved);dirty=true;say('Your unsaved sheet is still here.')}
+  window.claude?.hot?.snapshot?.(()=>({v:1,cur,name:$('name').value,sheet:$('sheet').value,saved,nb,dirty}));
+  if(dirty)locked=false;
+  view();setupDesktop();
+  let first=!was;
+  const slow=setTimeout(()=>{if(!songs.length&&!store)$('list').innerHTML='<p class="none">Still loading. Check your connection if this doesn’t finish.</p>'},10000);
+  (async()=>{
+    let s=null;
+    try{if(window.claude&&claude.use){const db=await claude.use('db'),u=await claude.use('user'),id=u&&await u.id();if(db&&id&&await canSave(db,id))s=dbStore(db,id)}}catch(e){}
+    s=s||localStore();
+    s.listen(list=>{
+      clearTimeout(slow);store=s;songs=list.sort(byName);
+      const c=songs.find(x=>x.id===(cur||(first&&!dirty&&!playing&&ls.get('pp_cur'))));
+      const typing=document.activeElement===$('sheet')||document.activeElement===$('name')||document.activeElement===$('delay')||document.activeElement===$('npb');
+      /* an echo of our own save must not undo a newer change */
+      if(c&&!dirty&&!playing&&!typing&&!puts&&(c.id!==cur||Date.now()-putAt>2000)&&Math.abs(delay-saved)<.01&&(c.id!==cur||c.sheet!==$('sheet').value||c.name!==$('name').value||c.delay!==saved||(c.npb||4)!==nb||(c.tr||0)!==tr)){const t=said;open(c);say(first?'Press Play, or F4.':t)}
+      else drawList();
+      first=false;if(dirty)touch();applyPick();
+    });
+    if(s.onPick)s.onPick(pickedElsewhere);
+    if(s.onTabs)s.onTabs(t=>{myTabs=t.filter(x=>typeof x==='string'&&x&&x!==FAV);drawList()});
+  })();
+}
+addEventListener('pagehide',flush);
+/* In the standalone Windows app: an update downloaded while it's open loads next time. */
+if(window.pianoApp&&pianoApp.onUpdate)pianoApp.onUpdate(()=>say('An update for Piano Player is ready. It loads the next time you open the app.'));
+const hot=window.claude?.hot;if(hot?.ready)hot.ready(start);else start(hot?.data);
+}
+</script>
+</body></html>
